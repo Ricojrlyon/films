@@ -193,18 +193,19 @@ class SiteSignal(Banc):
         self.page.wait_for_timeout(300)
         self.assertEqual(self.js(POINTILLES), [], 'stats')
 
-    def test_nombres_dans_le_cadre_des_onglets(self):
-        # Les pastilles de « à voir » et « vus » sortaient en haut à droite
+    def test_onglets_sans_nombre_ni_etoile(self):
+        # Retirés le 2026-11-30 : les nombres de « à voir » et « vus » (ils
+        # sont dans le ruban et le bandeau) et l'étoile après « reco »
         self.ouvrir()
-        for vue in ('a_voir', 'vu'):
-            dedans = self.js('''(() => { const t = document.querySelector('.tab[data-view="%s"]'), c = t.querySelector('.count');
-              const a = t.getBoundingClientRect(), b = c.getBoundingClientRect();
-              return b.left >= a.left && b.right <= a.right && b.top >= a.top && b.bottom <= a.bottom; })()''' % vue)
-            self.assertTrue(dedans, vue)
-        # L'onglet garde sa largeur pendant l'attente (« 0 ») et après (« 581 »)
-        largeurs = self.js('''['0', '581'].map(n => { const c = document.getElementById('count-vu'); c.textContent = n;
-            return c.parentElement.getBoundingClientRect().width; })''')
-        self.assertAlmostEqual(largeurs[0], largeurs[1], delta=0.5)
+        self.page.click('.tab[data-view="reco"]')
+        self.attendre(lambda: self.js('state.view === "reco"'))
+        textes = self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => t.textContent.trim())')
+        self.assertEqual(textes, ['à voir', 'vus', 'découvrir', 'explorer', 'reco'])
+        for actif in (True, False):
+            if not actif:
+                self.page.click('.tab[data-view="vu"]')
+                self.attendre(lambda: self.js('state.view === "vu"'))
+            self.assertIn(self.js('getComputedStyle(document.querySelector(".tab-reco"), "::after").content'), ('none', 'normal'))
 
     def test_texte_d_aide_d_explorer_en_police_simple(self):
         # « tape au moins deux lettres… » était en Bungee évidé, difficile à lire

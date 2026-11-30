@@ -149,13 +149,6 @@ body {
   color: var(--bg);
   border-color: var(--warm);
 }
-.tab .count {
-  display: inline-block;
-  min-width: 3ch; /* largeur finale dès l'attente : les onglets ne passent plus sur deux lignes à l'arrivée des films */
-  margin-left: 6px;
-  opacity: 0.85; /* lisible (4,9:1 et plus) sur onglet actif comme inactif */
-  font-size: 9px;
-}
 
 /* Rétrécit au besoin : avec 240 px minimum, « + filtres » sortait de l'écran sous 348 px */
 .search-wrap { flex: 1 1 160px; min-width: 0; max-width: 380px; position: relative; }
@@ -2682,16 +2675,6 @@ body.vue-stats .rubans-haut { display: none; }
   .nav-btn { padding-left: 8px; padding-right: 8px; }
 }
 .tab.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.5); }
-/* Le nombre : petite pastille rose penchée, dans le cadre de l'onglet, après
-   le mot ; largeur de 3 chiffres dès l'attente (l'onglet ne bouge pas à
-   l'arrivée des films) */
-.tab .count {
-  box-sizing: content-box; min-width: 3ch; margin: 0 -7px 0 8px; padding: 2px 5px; opacity: 1; text-align: center;
-  background: var(--hot); color: #161f25; border-radius: 999px; transform: rotate(-5deg);
-  font: 700 9px/1 'JetBrains Mono', monospace; letter-spacing: 0; vertical-align: 1px;
-}
-.tab-reco::after { content: ' ✦'; color: var(--hot); }
-.tab-reco.active::after { color: #161f25; }
 
 .search-input {
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 999px;

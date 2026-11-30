@@ -208,10 +208,8 @@ function initFilters() {
     // Option disparue (ex. dernier film du genre supprimé) → désactiver le filtre
     if (sel.value !== String(state.filters[key])) state.filters[key] = '';
   });
-
-  // Counts on status tabs
-  document.getElementById('count-vu').textContent = state.films.filter(f => f.user?.statut === 'vu').length;
-  document.getElementById('count-a_voir').textContent = state.films.filter(f => f.user?.statut === 'a_voir').length;
+  // Plus de nombre sur les onglets « à voir » et « vus » (retirés le
+  // 2026-11-30) : ils sont dans le ruban du haut et le bandeau de la page
 }
 
 function fillSelect(id, items) {
