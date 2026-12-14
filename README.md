@@ -45,11 +45,11 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 - **Note** : 1 à 5 étoiles, ou 6 = coup de cœur (❤). Sur 10 : 2, 4, 6, 8, 9,5, 10.
 - **`date_vue`** : `AAAA`, `AAAA-MM` ou `before-2022`.
 - **Genres des personnes** : 0 inconnu, 1 femme, 2 homme (TMDB). Un film « réalisé par une femme » compte au moins une femme à la réalisation (`genreReal`).
-- **Règle TMDB des 6 mois** : rien de TMDB n'est gardé plus de 6 mois. Le mode édition relit les fiches de plus de 5 mois à son ouverture ; le robot du matin ouvre un ticket s'il faut le faire.
+- **Règle TMDB des 6 mois** : rien de TMDB n'est gardé plus de 6 mois. Le mode édition relit les fiches de plus de 5 mois à son ouverture (pas de ticket de rappel).
 
 ## Robots
 
-- **Canal+** (`canal-plus.yml`, chaque jour) : un ticket GitHub (envoyé par mail) quand un film « à voir » arrive sur Canal+ ; écrit `canal_plus.json` (Canal+ et Apple TV, fournisseurs `381|350`, la même valeur qu'`ABONNEMENT_CANAL` d'`app.js`) pour les pastilles ; ticket « données TMDB à relire » au-delà de 5 mois.
+- **Canal+** (`canal-plus.yml`, chaque jour) : un ticket GitHub (envoyé par mail) quand un film « à voir » arrive sur Canal+ ; écrit `canal_plus.json` (Canal+ et Apple TV, fournisseurs `381|350`, la même valeur qu'`ABONNEMENT_CANAL` d'`app.js`) pour les pastilles ; ferme un éventuel ancien ticket « données TMDB à relire ».
 - **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour partir vers 7 h à Paris, GitHub ayant 6 à 8 h de retard) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
 - **Tests** (`tests.yml`) : à chaque envoi qui touche au code.
 - Lancer un robot à la main : onglet Actions, choisir le robot, Run workflow. GitHub suspend les robots d'un dépôt inactif 60 jours.
