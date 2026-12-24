@@ -79,13 +79,19 @@ class _Gest(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class _Serveur(http.server.ThreadingHTTPServer):
+    # Par défaut 5 connexions en attente : au-delà, une page qui demande tout à
+    # la fois s'en voyait refuser, et un test échouait sans raison
+    request_queue_size = 128
+
+
 class Banc(unittest.TestCase):
     """Une page neuve par test (mémoire du navigateur vide), largeur 1280 px."""
     largeur = 1280
 
     @classmethod
     def setUpClass(cls):
-        cls.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Gest, directory=str(SITE)))
+        cls.srv = _Serveur(('127.0.0.1', 0), functools.partial(_Gest, directory=str(SITE)))
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = 'http://127.0.0.1:%d' % cls.srv.server_address[1]
         cls.pw = sync_playwright().start()
@@ -226,6 +232,7 @@ FAUX_GITHUB = r'''
     if (chemin.endsWith('/contents/films.json')) {
       if (methode === 'GET') return rep(200, { sha: 'v' + gh.n, encoding: 'base64', content: b64(gh.contenu) });
       if (methode === 'PUT') {
+        if (gh.panne) { gh.journal.push(gh.panne); return rep(gh.panne, { message: 'panne simulée' }); } // __gh.panne = 500
         const corps = JSON.parse(init.body);
         if (corps.sha !== 'v' + gh.n) { gh.journal.push(409); return rep(409, { message: 'films.json does not match' }); }
         gh.contenu = deB64(corps.content); gh.n++; gh.journal.push(200);

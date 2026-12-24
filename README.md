@@ -69,7 +69,7 @@ python -m unittest discover -s .github/scripts -p "test_*.py"  # robots, sans r�
 python -m unittest discover -s tests/navigateur                # écrans dans un vrai navigateur (Playwright)
 ```
 
-Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant.
+Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub, et les chiffres des Stats y sont recalculés à part depuis `films.json`. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant.
 
 ## En local
 
