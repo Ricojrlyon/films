@@ -58,8 +58,9 @@ class StatsSignal(Banc):
         # Une stat cliquée mène à la collection, au même vert acide
         self.page.locator('#genre-chart .bar-row').first.click()
         self.attendre(lambda: self.js('state.view === "vu" && !document.body.classList.contains("vue-stats")'))
-        self.page.wait_for_timeout(500)  # fin de la transition de l'onglet
-        self.assertEqual(self.js('getComputedStyle(document.querySelector(".tab.active")).backgroundColor'), ACIDE)
+        # Fin de la transition de l'onglet (une durée fixe ne suffit pas sur un PC occupé)
+        self.attendre(lambda: self.style('.tab.active', 'backgroundColor') == ACIDE)
+        self.assertEqual(self.style('.tab.active', 'backgroundColor'), ACIDE)
 
     def test_une_fiche_ouverte_depuis_les_stats_en_style_signal(self):
         self.stats()
