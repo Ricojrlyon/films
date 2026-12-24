@@ -8,7 +8,7 @@ from banc import Banc, SITE
 class StatsCliquables(Banc):
     def stats(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
 
     def filtres(self):

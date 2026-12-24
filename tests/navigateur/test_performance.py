@@ -23,7 +23,7 @@ SANS_FIN = '''(() => { const a = document.getAnimations().filter(a => a.playStat
 
 def rien_ne_bouge_hors_de_l_ecran(self):
     self.ouvrir()
-    self.page.click('.nav-btn[data-page="stats"]')
+    self.page.click('.tab[data-page="stats"]')
     self.page.wait_for_timeout(300)
     # Les barres et anneaux grandissent une seule fois : jamais arrêtés en route
     self.assertEqual(self.js('''document.getAnimations().filter(a => a.playState === "paused"
@@ -86,7 +86,7 @@ class Performance(Banc):
 
     def test_P7_un_seul_ecouteur_sur_le_graphique_par_mois(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1000)
         poses = self.js('''(() => {
           const svg = document.getElementById("months-chart"); let n = 0;

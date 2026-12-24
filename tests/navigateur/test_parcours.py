@@ -17,7 +17,7 @@ class Parcours(Banc):
         for onglet in ('vu', 'discover', 'reco', 'a_voir'):
             self.page.click('.tab[data-view="%s"]' % onglet)
             self.page.wait_for_timeout(800)
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1000)
         self.assertTrue(self.js('document.querySelectorAll("#stats-page .chart-section").length > 10'))
         self.js('openLegal()')

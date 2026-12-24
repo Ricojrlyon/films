@@ -22,6 +22,9 @@ class Chiffrement(Banc):
 
     def ouvre_cadenas(self, code, avant=''):
         """Recharge la page, tape le code ; True si le mode édition s'active."""
+        # Fenêtre du code fermée et recul de l'historique fini : un rechargement
+        # demandé au même instant était parfois annulé (ERR_ABORTED)
+        self.attendre(lambda: self.js('!navPendingGo && !navIntent && !(admin.active && document.getElementById("admin-setup-backdrop").classList.contains("open"))'))
         self.page.reload()
         self.attendre(lambda: self.js('state.films.length > 0'))
         self.js('refreshTmdbData = async () => {};' + avant + ';0')  # 0 : rendue en dernier, une fonction serait appelée

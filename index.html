@@ -50,7 +50,7 @@
 <link href="fonts/polices.css" rel="stylesheet">
 <!-- Apparence : style.css. Augmenter le numéro v= à chaque modification du fichier,
      sinon les navigateurs peuvent garder l'ancienne version jusqu'à 10 minutes. -->
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <div class="app">
@@ -60,11 +60,7 @@
     <div class="brand" id="brand">
       <h1 class="wordmark"><span class="ast">*</span>films</h1>
     </div>
-    <div class="nav">
-      <button class="nav-btn active" data-page="collection" id="nav-collection">collection</button>
-      <button class="nav-btn" data-page="stats" id="nav-stats">stats</button>
-      <button class="nav-btn admin-btn" id="nav-admin" title="mode édition" aria-label="mode édition"><svg class="cadenas" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></svg></button>
-    </div>
+    <button class="admin-btn" id="nav-admin" title="mode édition" aria-label="mode édition"><svg class="cadenas" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></svg></button>
   </header>
 
   <!-- Deux rubans sous le haut de page (tes chiffres, tes derniers vus),
@@ -74,14 +70,15 @@
     <div class="ruban-haut ruban-haut-2"><div id="ruban-derniers"></div></div>
   </div>
 
-  <!-- Menu flottant en bas de l'écran, partout (stats comprises) : une icône
-       par page ; le nom est lu par les lecteurs d'écran et montré au survol -->
-  <nav class="tabs" id="status-tabs" aria-label="pages de la collection">
+  <!-- Menu flottant en bas de l'écran, partout : une icône par page (stats
+       comprises) ; le nom est lu par les lecteurs d'écran et montré au survol -->
+  <nav class="tabs" id="status-tabs" aria-label="pages du site">
     <button class="tab active" data-view="a_voir"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-5-7 5V4.5a1 1 0 0 1 1-1z"/></svg><span class="tab-nom">à voir</span></button>
     <button class="tab" data-view="vu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M7.8 12.3l2.9 2.9 5.6-6"/></svg><span class="tab-nom">vus</span></button>
     <button class="tab" data-view="discover"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z" fill="currentColor" stroke-width="1"/></svg><span class="tab-nom">découvrir</span></button>
     <button class="tab" data-view="explorer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tab-nom">explorer</span></button>
     <button class="tab" data-view="reco"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4.5l1.9 5.6 5.6 1.9-5.6 1.9L10 19.5l-1.9-5.6L2.5 12l5.6-1.9z"/><path d="M18.5 3v5M16 5.5h5"/></svg><span class="tab-nom">reco</span></button>
+    <button class="tab" data-page="stats"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 20.5h17M7 16.5v-4M12 16.5v-12M17 16.5V9" stroke-width="2.4"/></svg><span class="tab-nom">stats</span></button>
   </nav>
 
   <!-- ============== COLLECTION PAGE ============== -->
@@ -635,6 +632,6 @@
 
 <!-- Code : app.js (même règle pour le numéro v=). Aucun code dans la page elle-même :
      la politique de sécurité bloquerait tout script ou onclick= écrit ici. -->
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 </body>
 </html>

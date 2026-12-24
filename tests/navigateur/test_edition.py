@@ -305,10 +305,21 @@ class Edition(Banc):
         self.assertIn('ajoute l\'année', self.js('document.getElementById("toast").textContent'))
         self.assertEqual(self.journal(), [])
 
+    # ---- cadenas
+    def test_cadenas_vert_sur_toutes_les_pages(self):
+        # Il s'éteignait au premier changement de page, mode édition ouvert
+        self.pret()
+        vert = lambda: self.js('document.getElementById("nav-admin").classList.contains("active")')
+        self.assertTrue(vert())
+        for page in ('[data-page="stats"]', '[data-view="vu"]'):
+            self.page.click('.tab' + page)
+            self.page.wait_for_timeout(300)
+            self.assertTrue(vert(), page)
+
     # ---- bouton « enrichir » retiré
     def test_plus_de_bouton_enrichir(self):
         self.pret()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
         self.assertNotIn('enrichir', self.js('document.getElementById("stats-page").textContent'))
 

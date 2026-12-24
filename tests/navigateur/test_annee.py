@@ -9,7 +9,7 @@ class TonAnnee(Banc):
         self.ouvrir()
         if duree:
             self.js('ANNEE_DUREE = %d' % duree)
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.getElementById("annee-ouvrir")'))
         self.page.click('#annee-ouvrir')
         self.attendre(lambda: self.js('document.getElementById("annee-backdrop").classList.contains("open")'))

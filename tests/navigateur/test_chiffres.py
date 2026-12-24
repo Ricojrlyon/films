@@ -53,7 +53,7 @@ class Chiffres(Banc):
 
     def stats(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
         self.annee = str(self.js('new Date().getFullYear()'))
         self.cette_annee = [f for f in VUS if date(f).startswith(self.annee)]
@@ -97,7 +97,7 @@ class Chiffres(Banc):
             self.page.locator('#stats-numbers .stat-card').nth(rang).locator(sel).click()
             self.assertTrue(self.attendre(lambda: self.js('state.view === "vu" ? state.filtered.length : -1') == attendu, 5),
                             '%s : %s films au clic, %d attendus' % (sel, self.js('state.filtered.length'), attendu))
-            self.page.click('.nav-btn[data-page="stats"]')
+            self.page.click('.tab[data-page="stats"]')
             self.page.wait_for_timeout(200)
 
     def test_bilan_de_chaque_annee(self):

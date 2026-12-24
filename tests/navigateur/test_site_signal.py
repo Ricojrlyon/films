@@ -181,7 +181,7 @@ class SiteSignal(Banc):
         self.assertTrue(self.js('!!document.querySelector("#modal-body .watch-salle") && !!document.querySelector("#modal-body a.cast-item")'))
         self.assertEqual(self.js(POINTILLES), [], 'fiche')
         self.js('closeModal()')
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('document.getElementById("stats-page").classList.contains("active")'))
         self.page.wait_for_timeout(300)
         self.assertEqual(self.js(POINTILLES), [], 'stats')
@@ -193,7 +193,7 @@ class SiteSignal(Banc):
         self.page.click('.tab[data-view="reco"]')
         self.attendre(lambda: self.js('state.view === "reco"'))
         textes = self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => t.textContent.trim())')
-        self.assertEqual(textes, ['à voir', 'vus', 'découvrir', 'explorer', 'reco'])
+        self.assertEqual(textes, ['à voir', 'vus', 'découvrir', 'explorer', 'reco', 'stats'])
         for actif in (True, False):
             if not actif:
                 self.page.click('.tab[data-view="vu"]')
@@ -229,21 +229,21 @@ class SiteSignal(Banc):
 class SiteSignalTelephone(SiteSignal):
     largeur = 375
 
-    def test_menu_a_cote_du_nom_comme_sur_ordinateur(self):
-        # « collection », « stats » et le cadenas passaient sous « *films » ;
-        # ils restent à côté, sans sortir de l'écran, jusqu'à 320 px de large
+    def test_cadenas_a_cote_du_nom_comme_sur_ordinateur(self):
+        # Les boutons du haut passaient sous « *films » ; le cadenas, seul
+        # depuis le 2026-12-24, reste à côté, dans l'écran, jusqu'à 320 px de large
         self.ouvrir()
         for largeur in (375, 320):
             self.page.set_viewport_size({'width': largeur, 'height': 812})
             self.page.evaluate('document.fonts.ready.then(() => 0)')
             self.page.wait_for_timeout(200)
             m = self.js('''(() => { const n = document.querySelector('.masthead .wordmark').getBoundingClientRect(),
-                b = document.querySelector('.masthead .nav').getBoundingClientRect();
-              return { nom: [n.top, n.bottom, n.right], menu: [b.top, b.bottom, b.left, b.right], largeur: innerWidth,
+                b = document.querySelector('.masthead .admin-btn').getBoundingClientRect();
+              return { nom: [n.top, n.bottom, n.right], cadenas: [b.top, b.bottom, b.left, b.right], largeur: innerWidth,
                 defile: document.documentElement.scrollWidth > innerWidth }; })()''')
-            self.assertLess(m['menu'][0], m['nom'][1], m)    # même ligne
-            self.assertGreater(m['menu'][2], m['nom'][2], m)  # à droite du nom
-            self.assertLessEqual(m['menu'][3], m['largeur'] - 19.5, m)
+            self.assertLess(m['cadenas'][0], m['nom'][1], m)    # même ligne
+            self.assertGreater(m['cadenas'][2], m['nom'][2], m)  # à droite du nom
+            self.assertLessEqual(m['cadenas'][3], m['largeur'] - 19.5, m)
             self.assertFalse(m['defile'], m)
 
     def test_rien_qui_redessine_en_continu_sur_la_collection(self):

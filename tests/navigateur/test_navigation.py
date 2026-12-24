@@ -64,7 +64,7 @@ class Navigation(Banc):
 
     def test_P1_note_moyenne_realisatrices_et_realisateurs(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-notes")'))
         valeurs = self.js('[...document.querySelectorAll("#gender-balance .gender-notes .bar-row")].map(r => [r.querySelector(".bar-label").textContent, r.querySelector(".bar-value").textContent])')
         attendu = self.js('''(() => { const n = notesSelonGenreReal(state.films.filter(f => f.user?.statut === "vu"));
@@ -80,7 +80,7 @@ class Navigation(Banc):
 
     def test_P2_repartition_des_notes_realisatrices_et_realisateurs(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
         self.assertEqual(self.js('[...document.querySelectorAll(".gender-repartition .note-paire-label")].map(e => e.textContent)'),
                          ['1★', '2★', '3★', '4★', '5★', '❤'])
@@ -103,7 +103,7 @@ class Navigation(Banc):
             corps = json.dumps(donnees, ensure_ascii=False)
             self.ctx.route('**/films.json*', lambda route, req: route.fulfill(body=corps, content_type='application/json'))
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.querySelector("#year-review .year-review-top")'))
         return self.js('''[...document.querySelectorAll("#year-review .modal-section-label")].map(l => [l.textContent,
             [...l.nextElementSibling.querySelectorAll(".year-best-title")].map(e => e.textContent)])''')
@@ -144,7 +144,7 @@ class Navigation(Banc):
         piege = json.dumps(donnees, ensure_ascii=False)
         self.ctx.route('**/films.json*', lambda route, req: route.fulfill(body=piege, content_type='application/json'))
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1200)
         genres = self.js('[...document.querySelectorAll(".heatmap-genre-label")].map(e => e.textContent)')
         self.assertTrue(genres)

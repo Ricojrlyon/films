@@ -14,7 +14,7 @@ class Accessibilite(Banc):
 
     def test_X5_stats_au_clavier(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1200)
         # Une ligne de graphique (genre) : atteignable, et Entrée mène aux vus filtrés
         ligne = self.page.locator('#genre-chart .bar-row-clickable').first
@@ -28,7 +28,7 @@ class Accessibilite(Banc):
 
     def test_X5_film_de_l_annee_avec_Entree(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1200)
         film = self.page.locator('#year-best .year-best-film').first  # « ton film de l'année », pas le top 5 du bilan
         film.focus()

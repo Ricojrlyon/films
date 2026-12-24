@@ -570,12 +570,17 @@ function buildCard(f) {
 // ============================================================
 // VIEW MANAGEMENT (à voir / vus / discover / reco)
 // ============================================================
+// Menu flottant : une seule icône allumée, celle de la page à l'écran
+// (aucune sur une filmographie)
+function majMenu() {
+  const stats = document.body.classList.contains('vue-stats');
+  document.querySelectorAll('#status-tabs .tab').forEach(t =>
+    t.classList.toggle('active', stats ? t.dataset.page === 'stats' : t.dataset.view === state.view));
+}
+
 function setView(view) {
   state.view = view;
-  // Update tab active states
-  document.querySelectorAll('#status-tabs .tab').forEach(x => x.classList.remove('active'));
-  const activeTab = document.querySelector(`#status-tabs .tab[data-view="${view}"]`);
-  if (activeTab) activeTab.classList.add('active');
+  majMenu();
 
   const isCollection = (view === 'a_voir' || view === 'vu');
   const isDiscover = view === 'discover';
@@ -1125,11 +1130,10 @@ async function openPerson(name, role, ctxFilmId, tab) {
     };
   }
   closeModal();
-  showPage('collection');
   state.view = 'person';
+  showPage('collection');
   majHabillage(); // pas de bandeau de page sur une filmographie
   state.person = { nom: name, role, ctx: ctxFilmId || null, tab: tab || (role === 'real' ? 'real' : 'jeu'), data: null, real: [], jeu: [] };
-  document.querySelectorAll('#status-tabs .tab').forEach(t => t.classList.remove('active'));
   document.getElementById('collection-controls').style.display = 'none';
   document.getElementById('filter-panel').classList.remove('open');
   document.getElementById('discover-header').style.display = 'none';
@@ -1228,7 +1232,7 @@ function closePerson() {
   document.getElementById('person-header').style.display = 'none';
   if (r.view === 'a_voir' || r.view === 'vu') {
     state.view = r.view;
-    document.querySelectorAll('#status-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.view === r.view));
+    majMenu();
     document.getElementById('collection-controls').style.display = '';
     applyFilters({ preservePage: true });
     majHabillage(); // le bandeau revient tout de suite
@@ -3771,7 +3775,6 @@ function goToVusWithFilters(partial) {
 
   // Basculer sur la collection + onglet vus
   showPage('collection');
-  document.querySelectorAll('#status-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'vu'));
   document.getElementById('collection-controls').style.display = '';
   document.getElementById('discover-header').style.display = 'none';
   document.getElementById('explorer-header').style.display = 'none';
@@ -5565,8 +5568,14 @@ async function confirmRematch(result) {
 
 
 function wireEvents() {
-  // All tabs use setView()
-  // (chaque onglet est une étape de l'historique : « précédent » y revient)
+  // Menu flottant : chaque page est une étape de l'historique (« précédent » y
+  // revient). Les stats s'ouvrent par-dessus la collection, dont la page
+  // reste dans state.view.
+  document.querySelector('#status-tabs .tab[data-page="stats"]').addEventListener('click', () => {
+    showPage('stats');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    navLater('tab');
+  });
   document.querySelectorAll('#status-tabs .tab[data-view]').forEach(t => {
     t.addEventListener('click', () => {
       // Le menu suit l'écran : une page s'ouvre en haut, pas au milieu de celle
@@ -5764,9 +5773,7 @@ function wireEvents() {
   });
 
   // Navigation
-  // (stats s'ouvre par-dessus la collection : y revenir referme les stats)
-  document.getElementById('nav-collection').addEventListener('click', () => { showPage('collection'); navLater('close'); });
-  document.getElementById('nav-stats').addEventListener('click', () => { showPage('stats'); navLater('open'); });
+  // (le nom du site ramène à la collection : les stats se referment)
   document.getElementById('brand').addEventListener('click', () => { showPage('collection'); navLater('close'); });
   document.getElementById('footer-haut').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   document.getElementById('footer-legal').addEventListener('click', openLegal);
@@ -5823,7 +5830,7 @@ function showPage(name) {
   // Page stats : le haut de page prend son style (« signal », style.css)
   document.body.classList.toggle('vue-stats', name === 'stats');
   document.getElementById('stats-page').classList.toggle('active', name === 'stats');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  majMenu();
   if (name === 'stats' && statsDirty) {
     renderStats();
     statsDirty = false;

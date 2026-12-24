@@ -12,7 +12,7 @@ CREME = 'rgb(231, 223, 190)'  # #e7dfbe
 class StatsSignal(Banc):
     def stats(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('document.getElementById("stats-page").classList.contains("active")'))
         self.page.wait_for_timeout(300)
 
@@ -22,22 +22,22 @@ class StatsSignal(Banc):
     def haut_signal(self):
         self.assertEqual(self.style('.wordmark', 'color'), ACIDE)
         self.assertEqual(self.style('.wordmark', 'backgroundColor'), 'rgba(0, 0, 0, 0)')
-        self.assertEqual(self.style('.nav-btn.active', 'backgroundColor'), ACIDE)
+        self.assertEqual(self.style('.tab.active', 'backgroundColor'), ACIDE)
 
     def test_haut_de_page_en_style_signal_partout(self):
         # Avant le 2026-11-24 au soir : sur la page stats seulement
         self.ouvrir()
         self.assertFalse(self.js('document.body.classList.contains("vue-stats")'))
         self.haut_signal()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(300)
         self.assertTrue(self.js('document.body.classList.contains("vue-stats")'))
         self.haut_signal()
         # Les rubans du haut de la collection laissent la place à ceux des stats
         self.assertEqual(self.style('.rubans-haut', 'display'), 'none')
-        # Retour à la collection par le bouton (le site recule d'une étape),
+        # Retour à la collection par le menu (le site recule d'une étape),
         # puis « suivant » (les stats) et « précédent » (la collection)
-        self.page.click('.nav-btn[data-page="collection"]')
+        self.page.click('.tab[data-view="a_voir"]')
         self.page.wait_for_timeout(400)
         self.assertFalse(self.js('document.body.classList.contains("vue-stats")'))
         self.haut_signal()

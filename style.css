@@ -100,23 +100,6 @@ body {
   50% { opacity: 0.55; }
 }
 
-.nav { display: flex; gap: 4px; align-items: center; }
-.nav-btn {
-  background: transparent;
-  border: 1px solid var(--rule);
-  color: var(--ink-soft);
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.nav-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
-.nav-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-
 /* ============================================================
    FILTER BAR
    ============================================================ */
@@ -1379,19 +1362,14 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
 /* ============================================================
    ADMIN MODE
    ============================================================ */
-.admin-btn { 
-  border-color: var(--rule);
-  font-size: 14px;
-  padding: 6px 10px;
-  letter-spacing: 0;
+/* Le cadenas, seul bouton du haut de page ; en vert, mode édition ouvert */
+.admin-btn {
+  padding: 6px 10px; background: transparent; border: 1px solid var(--rule); border-radius: 999px;
+  color: var(--ink-soft); cursor: pointer; transition: all 0.15s;
 }
-.admin-btn.active {
-  background: rgba(127, 194, 143, 0.15);
-  border-color: var(--green);
-  color: var(--green);
-}
-/* Cadenas dessiné (app.js, cadenasSvg) : couleur du texte du bouton,
-   même hauteur que les boutons voisins */
+.admin-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
+.admin-btn.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.55); }
+/* Cadenas dessiné (app.js, cadenasSvg) : couleur du texte du bouton */
 .cadenas { display: block; width: 17px; height: 17px; }
 .cadenas-texte { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
 /* Pas de bordure en mode édition : le cadenas ouvert, en vert, le signale */
@@ -2581,10 +2559,6 @@ body.vue-stats .masthead { margin-bottom: 32px; }
   text-shadow: -2px 0 var(--hot), 2px 0 var(--cyan);
 }
 .masthead .ast { color: var(--warm); }
-/* Hauteurs de ligne fixes (ici et sur les onglets) : la page ne bouge pas
-   quand les polices du site arrivent après celles de secours */
-.nav-btn { border-radius: 999px; line-height: 13px; }
-.nav-btn.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.55); }
 
 /* Deux rubans de chantier en diagonale sous le haut de page : tes chiffres
    (vert) et tes derniers films vus (rose), qui défilent en sens inverse */
@@ -2611,22 +2585,9 @@ body.vue-stats .rubans-haut { display: none; }
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 18px;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3);
 }
-/* Sur téléphone, le menu toujours à côté du nom du site, comme sur
-   ordinateur : jamais de retour à la ligne (avant, il passait dessous selon
-   la police déjà chargée, et toute la page descendait), nom et boutons
-   resserrés pour tenir jusqu'à 320 px de large */
-@media (max-width: 480px) {
-  .masthead { flex-wrap: nowrap; gap: 8px; }
-  .masthead .wordmark { font-size: 22px; }
-  .masthead .nav { flex-shrink: 0; }
-  .nav-btn { padding-left: 10px; padding-right: 10px; letter-spacing: 0.06em; }
-}
-@media (max-width: 359px) {
-  .masthead .wordmark { font-size: 18px; }
-  .nav-btn { padding-left: 8px; padding-right: 8px; }
-}
+@media (max-width: 480px) { .masthead .wordmark { font-size: 22px; } }
 /* ---------- Menu flottant : une icône par page (à voir, vus, découvrir,
-   explorer, reco), toujours à portée de pouce ; sous les fiches ouvertes.
+   explorer, reco, stats), toujours à portée de pouce ; sous les fiches ouvertes.
    Fond de --profond légèrement transparent, sans flou (coûteux au défilement).
    Un bouton a toute la hauteur du menu, plus que son fond : plus facile à toucher */
 .tabs {
@@ -2642,8 +2603,6 @@ body.vue-stats .rubans-haut { display: none; }
 @media (hover: hover) { .tab:not(.active):hover { color: var(--warm); } }
 .tab:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
 .tab.active { background-color: var(--warm); color: #161f25; transform: rotate(-3deg); }
-/* Sur les stats, aucune page de la collection n'est ouverte */
-body.vue-stats .tab.active { background: none; color: var(--ink); transform: none; }
 /* Le nom, au survol ou au clavier */
 .tab-nom {
   position: absolute; left: 50%; bottom: calc(100% + 12px); padding: 5px 10px 6px; border-radius: 6px; pointer-events: none;
@@ -2659,7 +2618,7 @@ html { scroll-padding-bottom: 76px; }
 .app { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
-  .tabs { width: min(320px, calc(100vw - 40px)); }
+  .tabs { width: min(460px, calc(100vw - 24px)); }
   .tab { flex: 1 1 0; width: auto; min-width: 48px; }
   .tmdb-maj { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }

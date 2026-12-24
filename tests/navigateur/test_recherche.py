@@ -74,7 +74,7 @@ class Recherche(Banc):
 
     def test_explorer_entre_decouvrir_et_reco_cherche_partout(self):
         self.ouvrir()
-        onglets = self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => t.dataset.view)')
+        onglets = self.js('[...document.querySelectorAll("#status-tabs .tab[data-view]")].map(t => t.dataset.view)')
         self.assertEqual(onglets, ['a_voir', 'vu', 'discover', 'explorer', 'reco'])
         self.explorer()
         self.assertEqual(self.js('document.activeElement.id'), 'explorer-search', 'case prête à taper')

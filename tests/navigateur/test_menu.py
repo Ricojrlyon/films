@@ -5,14 +5,15 @@ import unittest
 from banc import Banc
 
 PAGES = ['a_voir', 'vu', 'discover', 'explorer', 'reco']
-NOMS = ['à voir', 'vus', 'découvrir', 'explorer', 'reco']
+NOMS = ['à voir', 'vus', 'découvrir', 'explorer', 'reco', 'stats']
 # Place du menu : écarts avec les bords, hauteur, plus petit bouton, touché sur
 # toute la hauteur du menu et au-dessus de tout ?
 PLACE = '''(() => { const m = document.getElementById("status-tabs").getBoundingClientRect(), b = [...document.querySelectorAll("#status-tabs .tab")].map(t => [t, t.getBoundingClientRect()]);
   return { bas: Math.round(innerHeight - m.bottom), gauche: Math.round(m.left), droite: Math.round(document.documentElement.clientWidth - m.right),
     haut: m.height, large: Math.min(...b.map(([, r]) => r.width)),
     touche: b.every(([t, r]) => [m.top + 2, r.top + r.height / 2, m.bottom - 2].every(y => t.contains(document.elementFromPoint(r.left + r.width / 2, y)))) }; })()'''
-ACTIFS = '[...document.querySelectorAll("#status-tabs .tab.active")].map(t => t.dataset.view)'
+ACTIFS = '[...document.querySelectorAll("#status-tabs .tab.active")].map(t => t.dataset.view || t.dataset.page)'
+PRESSES = '[...document.querySelectorAll("#status-tabs .tab[aria-pressed=true]")].map(t => t.dataset.view || t.dataset.page)'
 ALLER = 'window.scrollTo({ top: %d, behavior: "instant" });0'
 
 
@@ -25,17 +26,19 @@ class MenuPetitTelephone(Banc):
         p = self.js(PLACE)
         self.assertTrue(8 <= p['bas'] <= 24, (ou, p))
         self.assertLessEqual(abs(p['gauche'] - p['droite']), 1, (ou, p))
-        self.assertGreaterEqual(p['gauche'], 0, (ou, p))
+        self.assertGreaterEqual(p['gauche'], 8, (ou, p))
+        if self.largeur <= 440:  # sur téléphone, presque toute la largeur
+            self.assertLessEqual(p['gauche'], 14, (ou, p))
         self.assertTrue(46 <= p['haut'] <= 52, (ou, p))
         self.assertGreaterEqual(p['large'], 48, (ou, p))
         self.assertTrue(p['touche'], (ou, p))
 
     def test_une_icone_par_page_toujours_en_bas_de_l_ecran(self):
         self.ouvrir()
-        self.assertEqual(self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => [t.dataset.view, t.querySelectorAll("svg").length, t.textContent.trim()])'),
-                         [[v, 1, n] for v, n in zip(PAGES, NOMS)])
+        self.assertEqual(self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => [t.dataset.view || t.dataset.page, t.querySelectorAll("svg").length, t.textContent.trim()])'),
+                         [[v, 1, n] for v, n in zip(PAGES + ['stats'], NOMS)])
         # Des icônes, pas des noms (gardés pour les lecteurs d'écran)
-        self.assertEqual(self.js('[...document.querySelectorAll(".tab-nom")].map(e => getComputedStyle(e).opacity)'), ['0'] * 5)
+        self.assertEqual(self.js('[...document.querySelectorAll(".tab-nom")].map(e => getComputedStyle(e).opacity)'), ['0'] * 6)
         for v in PAGES[1:] + PAGES[:1]:
             self.page.click('.tab[data-view="%s"]' % v)
             self.attendre(lambda: self.js('state.view') == v)
@@ -104,20 +107,51 @@ class Menu(MenuPetitTelephone):
 
     def test_depuis_les_stats_le_menu_ramene_a_la_collection(self):
         self.ouvrir()
-        self.page.click('.nav-btn[data-page="stats"]')
+        self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1000)
         self.verifier_place('stats')
-        # Aucune page de la collection n'est ouverte : pas de fond vert
-        self.assertEqual(self.js('getComputedStyle(document.querySelector("#status-tabs .tab.active")).backgroundColor'), 'rgba(0, 0, 0, 0)')
+        # Une seule icône allumée, celle des stats
+        self.assertEqual(self.js(ACTIFS), ['stats'])
+        self.assertEqual(self.js('getComputedStyle(document.querySelector("#status-tabs .tab.active")).backgroundColor'), 'rgb(200, 255, 58)')
+        self.attendre(lambda: self.js(PRESSES) == ['stats'], 3)
+        self.assertEqual(self.js(PRESSES), ['stats'], 'lecteurs d\'écran')
         self.js(ALLER % 2000)
         self.page.wait_for_timeout(300)
         self.page.click('.tab[data-view="vu"]')
         self.page.wait_for_timeout(1000)
         self.assertEqual(self.js('[state.view, document.getElementById("stats-page").classList.contains("active"), document.getElementById("collection-page").style.display, Math.round(scrollY)]'),
                          ['vu', False, '', 0])
+        self.assertEqual(self.js(ACTIFS), ['vu'])
         self.page.go_back()
         self.page.wait_for_timeout(600)
         self.assertTrue(self.js('document.getElementById("stats-page").classList.contains("active")'), '« précédent » ne rend pas les stats')
+        self.assertEqual(self.js(ACTIFS), ['stats'])
+        # « précédent » encore : la page d'où l'on était parti
+        self.page.go_back()
+        self.page.wait_for_timeout(600)
+        self.assertEqual([self.js('document.getElementById("stats-page").classList.contains("active")'), self.js(ACTIFS)], [False, ['a_voir']])
+
+    def test_stats_depuis_le_menu_seulement(self):
+        # Boutons « collection » et « stats » du haut retirés le 2026-12-24
+        self.ouvrir()
+        self.assertEqual(self.js('[...document.querySelectorAll(".masthead button")].map(b => b.id)'), ['nav-admin'])
+        self.page.click('.tab[data-view="vu"]')
+        self.page.wait_for_timeout(300)
+        self.js(ALLER % 700)
+        self.page.wait_for_timeout(200)
+        self.page.click('.tab[data-page="stats"]')
+        self.page.wait_for_timeout(300)
+        self.assertEqual(self.js('Math.round(scrollY)'), 0, 'les stats ne s\'ouvrent pas en haut')
+        # Une filmographie ouverte depuis les stats n'allume aucune icône ;
+        # « retour » rend les stats
+        self.page.locator('#director-chart-m .name-link, #director-chart-f .name-link').first.click()
+        self.assertTrue(self.attendre(lambda: self.js('state.view') == 'person'))
+        self.assertEqual(self.js(ACTIFS), [])
+        self.page.click('#person-back')
+        self.assertTrue(self.attendre(lambda: self.js(ACTIFS) == ['stats']))
+        # Une stat cliquée ouvre « vus »
+        self.page.locator('#genre-chart .bar-row').first.click()
+        self.assertTrue(self.attendre(lambda: self.js(ACTIFS) == ['vu']))
 
     def test_ne_cache_ni_le_pied_de_page_ni_une_fiche(self):
         self.ouvrir()
