@@ -48,7 +48,7 @@ test('B5 : avant l\'arrivée de films.json, la collection n\'est pas redessinée
 test('B6 : TMDB en erreur HTTP, une erreur et non une liste vide', async () => {
   const { ctx } = chargerApp();
   ctx.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
-  await assert.rejects(ctx.tmdbBrowse('trending', {}, 40), /tmdb ne répond pas \(503\)/);
+  await assert.rejects(ctx.tmdbBrowse('trending', {}, 40), /tmdb.* est en panne : réessaie dans quelques minutes/);
 });
 
 test('B8 : la recherche ignore apostrophes typographiques, œ, espaces insécables et espace finale', () => {
@@ -60,4 +60,54 @@ test('B8 : la recherche ignore apostrophes typographiques, œ, espaces insécabl
   assert.ok(trouve('au poste !', 'Au poste !'), 'espace insécable');
   assert.ok(trouve('coeur', 'Si tu voyais son cœur'), 'ligature œ');
   assert.ok(trouve('amelie', 'AMÉLIE'), 'accents et majuscules (déjà bon)');
+});
+
+// Page factice dont on lit la grille
+function avecGrille(ctx) {
+  const grille = { innerHTML: '' }, page = ctx.document;
+  ctx.document = new Proxy(page, { get: (t, k) => (k === 'getElementById' ? id => (id === 'grid' ? grille : page.getElementById(id)) : page[k]) });
+  return grille;
+}
+const TECHNIQUE = /failed to fetch|HTTP|\b[45]\d\d\b|undefined|JSON|token </i;
+
+test('M6.3 : les films ne se chargent pas, une phrase dit quoi faire', async () => {
+  const cas = [
+    [async () => { throw new TypeError('Failed to fetch'); }, /vérifie ta connexion, puis recharge la page/],
+    [async () => ({ ok: false, status: 503 }), /github.* recharge la page dans quelques minutes/],
+    [async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }), /incomplète : recharge la page/],
+  ];
+  for (const [fetch, attendu] of cas) {
+    const { ctx } = chargerApp();
+    ctx.console = { ...console, error() {} };
+    ctx.fetch = fetch;
+    const grille = avecGrille(ctx);
+    await ctx.loadFilms();
+    assert.match(grille.innerHTML, /impossible de charger les films/);
+    assert.match(grille.innerHTML, attendu);
+    assert.doesNotMatch(grille.innerHTML, TECHNIQUE);
+  }
+});
+
+test('M6.3 : TMDB ne répond pas ou refuse, une phrase dit quoi faire', async () => {
+  const { ctx } = chargerApp();
+  const message = async (fetch, demande) => {
+    ctx.fetch = fetch;
+    try { await demande(); } catch (e) { return ctx.messageErreur(e); }
+    return 'aucune erreur';
+  };
+  const refus = statut => async () => ({ ok: false, status: statut, json: async () => ({}) });
+  const coupe = async () => { throw new TypeError('Failed to fetch'); };
+  const demandes = [() => ctx.tmdbBrowse('trending', {}, 40), () => ctx.tmdbSearch('marie'), () => ctx.tmdbDetails(1, 'movie')];
+  for (const d of demandes) {
+    for (const [f, attendu] of [[coupe, /vérifie ta connexion/], [refus(500), /en panne : réessaie dans quelques minutes/],
+      [refus(401), /refuse la demande : réessaie plus tard/]]) {
+      const m = await message(f, d);
+      assert.match(m, attendu);
+      assert.match(m, /tmdb, le catalogue de films/);
+      assert.doesNotMatch(m, TECHNIQUE);
+      assert.doesNotMatch(m, /enregistrement/, 'rien n\'était en train d\'être enregistré');
+    }
+  }
+  ctx.navigator = { userAgent: 'node', onLine: false };
+  assert.match(await message(coupe, demandes[1]), /pas de connexion internet/);
 });

@@ -116,10 +116,26 @@ function remettreEnForme(films) {
   });
 }
 
+// films.json tel qu'il est en ligne, téléchargé (260 Ko) seulement s'il a
+// changé. D'abord sa version seule (ETag), à une adresse unique (?t=) : GitHub
+// Pages dit au navigateur de garder ses réponses 10 min, et un film ajouté doit
+// se voir tout de suite. Puis le fichier, sa version dans l'adresse : même
+// version, même adresse, c'est la copie gardée par le navigateur ; sinon, le
+// nouveau. La version change à chaque publication du site, robots compris.
+async function lireFilms() {
+  const neuf = o => fetch('./films.json?t=' + Date.now(), o);
+  const version = r => (r.ok && r.headers?.get('etag') || '').replace(/^W\/|"/g, '');
+  const v = await neuf({ method: 'HEAD' }).then(version, () => '');
+  if (v) {
+    const r = await fetch('./films.json?v=' + encodeURIComponent(v), { cache: 'force-cache' });
+    if (version(r) === v) return r; // sinon, le CDN a répondu avec une autre version
+  }
+  return neuf();
+}
+
 async function loadFilms() {
   try {
-    // Cache-buster : le CDN de GitHub Pages sert films.json avec ~10 min de cache
-    const r = await fetch('./films.json?t=' + Date.now());
+    const r = await lireFilms();
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     state.films = normalizeRatings(remettreEnForme(data.films));
@@ -136,11 +152,22 @@ async function loadFilms() {
     }
   } catch (e) {
     document.getElementById('grid').innerHTML =
-      `<div style="grid-column: 1/-1;" class="empty">
-        <div class="empty-title">impossible de charger films.json</div>
-        <div>${escapeHtml(e.message)}</div>
+      `<div style="grid-column: 1/-1;" class="empty films-absents">
+        <div class="empty-title">impossible de charger les films</div>
+        <div>${escapeHtml(messageChargement(e))}</div>
       </div>`;
   }
+}
+
+// Pourquoi les films ne se chargent pas, et quoi faire
+function messageChargement(e) {
+  if (navigator.onLine === false) return 'pas de connexion internet : vérifie ton réseau, puis recharge la page';
+  const m = String((e && e.message) || e || '');
+  if (/^HTTP /.test(m)) return 'github, qui héberge le site, ne répond pas bien : recharge la page dans quelques minutes';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'le site ne répond pas : vérifie ta connexion, puis recharge la page';
+  console.error(e);
+  if (e && e.name === 'SyntaxError') return 'la liste des films est arrivée incomplète : recharge la page';
+  return 'quelque chose s\'est mal passé : recharge la page';
 }
 
 // ============================================================
@@ -760,7 +787,7 @@ async function fetchAndRenderDiscover(category) {
     renderTmdbGrid(results);
   } catch (e) {
     if (perimee()) return;
-    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">erreur tmdb : ${escapeHtml(e.message)}</div>`;
+    grid.innerHTML = grilleErreur(e);
     countEl.textContent = '0';
   }
 }
@@ -793,7 +820,7 @@ async function loadMoreDiscover() {
     if (state.view !== 'discover' || cacheKey !== discoverCacheKey(state.discoverCategory) || recherche.length >= 2) return;
     renderTmdbGrid(results);
   } catch (e) {
-    showToast('erreur tmdb : ' + e.message, 'error');
+    showToast(messageErreur(e), 'error');
   } finally {
     discoverPlusEnCours = false;
     btn.disabled = false;
@@ -860,7 +887,7 @@ async function handleDiscoverSearch(query) {
     renderTmdbGrid(results);
   } catch (e) {
     if (perimee()) return;
-    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">erreur tmdb : ${escapeHtml(e.message)}</div>`;
+    grid.innerHTML = grilleErreur(e);
     countEl.textContent = '0';
   }
 }
@@ -906,7 +933,7 @@ async function filtrerRecherche(items, f) {
     out = out.slice(0, 80);
     const cache = loadRecoProfiles();
     const type = it => it.media_type === 'tv' ? 'tv' : 'movie';
-    await mapWithConcurrency(out, 6, it => recoProfile(cache, type(it), it.id));
+    await mapWithConcurrency(out, 6, it => recoProfile(cache, type(it), it.id, true));
     saveRecoProfiles(cache);
     out = out.filter(it => (cache.get(type(it) + '-' + it.id)?.p || []).includes(f.country));
   }
@@ -981,7 +1008,7 @@ async function afficherExplorer() {
     renderTmdbGrid(items);
   } catch (e) {
     if (perimee()) return;
-    grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">erreur tmdb : ${escapeHtml(e.message)}</div>`;
+    grid.innerHTML = grilleErreur(e);
     countEl.textContent = '0';
   }
 }
@@ -1272,6 +1299,42 @@ function tmdbMemory(key) {
   return { vals, save };
 }
 
+// ---- Ce que TMDB a dit d'un film pendant la visite : réal, sortie française ----
+// Les listes TMDB ne donnent ni l'un ni l'autre. Le profil du film
+// (recoProfile), souvent lu avant les cartes pour classer la liste, les donne
+// au passage ; sinon les cartes demandent ce qui manque, en une seule fois
+// (append_to_response).
+const infosTmdb = new Map();    // 'movie-603' -> { reals: personnes, sortieFr: 'AAAA-MM-JJ' ou '' }
+const infosEnCours = new Map(); // demande en route : attendue, jamais doublée
+function noterInfos(id, d) {
+  const i = infosTmdb.get(id) || {};
+  const reals = id.startsWith('tv-') ? (d.created_by || []) : (d.credits || d).crew?.filter(c => c.job === 'Director');
+  if (reals) i.reals = reals.map(p => ({ id: p.id, name: p.name, original_name: p.original_name }));
+  const pays = (d.release_dates || d).results;
+  if (pays) {
+    const dates = pays.find(r => r.iso_3166_1 === 'FR')?.release_dates || [];
+    const first = type => dates.filter(x => x.type === type).map(x => (x.release_date || '').slice(0, 10)).sort()[0];
+    i.sortieFr = first(3) || first(2) || first(4) || '';
+  }
+  infosTmdb.set(id, i);
+}
+async function lireInfos(id, tmdbId, veutReals, veutSortie) {
+  while (infosEnCours.has(id)) await infosEnCours.get(id);
+  const connu = infosTmdb.get(id) || {};
+  const r = veutReals && !connu.reals, s = veutSortie && connu.sortieFr === undefined;
+  if (r || s) {
+    const chemin = id.startsWith('tv-') ? `/tv/${tmdbId}?` : !s ? `/movie/${tmdbId}/credits?`
+      : !r ? `/movie/${tmdbId}/release_dates?` : `/movie/${tmdbId}?append_to_response=credits,release_dates&`;
+    const lecture = tmdbJson(`${TMDB_BASE}${chemin}api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`).then(d => {
+      if (d) noterInfos(id, d);
+      else if (s) infosTmdb.set(id, { ...connu, sortieFr: '' }); // pas redemandée pendant la visite
+    });
+    infosEnCours.set(id, lecture);
+    try { await lecture; } finally { infosEnCours.delete(id); }
+  }
+  return infosTmdb.get(id) || {};
+}
+
 // ---- Réalisateur des cartes (nom latinisé, à droite de l'année) ----
 // Les listes TMDB ne renvoient pas le réalisateur, et certains noms (stockés
 // ou TMDB) sont en écriture non latine. On résout à la demande via les crédits
@@ -1293,32 +1356,20 @@ function provisionalDirector(id) {
   const local = state.films.find(f => f.id === id);
   return (local && local.director) || '';
 }
-async function resolveDirector(id, tmdbId, mediaType) {
+async function resolveDirector(id, tmdbId) {
   if (directorResolved(id)) return directorCache.get(id) || provisionalDirector(id);
   if (!tmdbId) return provisionalDirector(id);
-  let dir = '', lu = false;
-  try {
-    let people = [];
-    if (mediaType === 'tv') {
-      const r = await tmdbFetch(`${TMDB_BASE}/tv/${tmdbId}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`);
-      lu = r.ok;
-      if (r.ok) people = (await r.json()).created_by || [];
-    } else {
-      const r = await tmdbFetch(`${TMDB_BASE}/movie/${tmdbId}/credits?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`);
-      lu = r.ok;
-      if (r.ok) people = ((await r.json()).crew || []).filter(c => c.job === 'Director');
-    }
-    const seen = new Set(), names = [];
-    for (const p of people) {
-      let nm = bestPersonName(p);
-      if (hasNonLatin(nm) && p.id) nm = (await fetchLatinNameById(p.id)) || nm;
-      if (nm && !seen.has(nm)) { seen.add(nm); names.push(nm); }
-    }
-    dir = names.join(', ');
-  } catch {}
+  const { reals } = await lireInfos(id, tmdbId, true, false);
+  const noms = new Set();
+  for (const p of reals || []) {
+    let nm = bestPersonName(p);
+    if (hasNonLatin(nm) && p.id) nm = (await fetchLatinNameById(p.id)) || nm;
+    if (nm) noms.add(nm);
+  }
+  const dir = [...noms].join(', ');
   // TMDB a répondu sans réal (série sans créateur) : « aucun » mémorisé aussi,
   // sinon la fiche était redemandée à chaque rendu de la grille
-  if (dir || lu) directorCache.set(id, dir);
+  if (reals) directorCache.set(id, dir);
   return dir || provisionalDirector(id);
 }
 // Remplir/latiniser les réalisateurs des cartes affichées (concurrence bornée).
@@ -1339,18 +1390,13 @@ async function resolveTitle(id, tmdbId, mediaType, raw) {
   let t = '';
   try {
     const path = mediaType === 'tv' ? 'tv' : 'movie';
-    const r = await tmdbFetch(`${TMDB_BASE}/${path}/${tmdbId}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=en-US`);
+    const r = await tmdbFetch(`${TMDB_BASE}/${path}/${tmdbId}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=en-US&append_to_response=alternative_titles`);
     if (r.ok) {
       const d = await r.json();
       const cand = d.title || d.name || '';
       if (cand && !hasNonLatin(cand)) t = cand;
-    }
-    // Filet : certains films n'ont pas de titre en-US mais un titre alternatif latin
-    if (!t) {
-      const ar = await tmdbFetch(`${TMDB_BASE}/${path}/${tmdbId}/alternative_titles?api_key=${encodeURIComponent(admin.tmdbKey)}`);
-      if (ar.ok) {
-        const ad = await ar.json();
-        const list = ad.titles || ad.results || [];
+      else { // filet : certains films n'ont pas de titre en-US mais un titre alternatif latin
+        const list = d.alternative_titles?.titles || d.alternative_titles?.results || [];
         const pick = list.find(x => /^(US|GB)$/.test(x.iso_3166_1 || '') && x.title && !hasNonLatin(x.title))
                   || list.find(x => x.title && !hasNonLatin(x.title));
         if (pick) t = pick.title;
@@ -1383,18 +1429,11 @@ function monthYear(date) {
 function cardDateLabel(id, date, year) {
   return monthYear(releaseFrCache.get(id)) || monthYear(date) || (year ? String(year) : '');
 }
-const releaseFrPending = new Map(); // id -> promesse : une seule requête par film et par visite
-function resolveReleaseFr(id, tmdbId, primary) {
-  if (!releaseFrPending.has(id)) releaseFrPending.set(id, (async () => {
-    const d = await tmdbJson(`${TMDB_BASE}/movie/${tmdbId}/release_dates?api_key=${encodeURIComponent(admin.tmdbKey)}`);
-    const dates = (d?.results || []).find(r => r.iso_3166_1 === 'FR')?.release_dates || [];
-    const first = type => dates.filter(x => x.type === type).map(x => (x.release_date || '').slice(0, 10)).sort()[0];
-    let date = first(3) || first(2) || first(4) || '';
-    if (date && primary && parseInt(date, 10) - parseInt(primary, 10) > 2) date = '';
-    if (date) releaseFrCache.set(id, date);
-    return date;
-  })());
-  return releaseFrPending.get(id);
+async function resolveReleaseFr(id, tmdbId, primary) {
+  let date = (await lireInfos(id, tmdbId, false, true)).sortieFr || '';
+  if (date && primary && parseInt(date, 10) - parseInt(primary, 10) > 2) date = '';
+  if (date) releaseFrCache.set(id, date);
+  return date;
 }
 
 async function fillCardMeta() {
@@ -1417,8 +1456,10 @@ async function fillCardMeta() {
         const t = await resolveTitle(c.dataset.filmId, c.dataset.tmdbId, c.dataset.mediaType, el.textContent);
         if (t) el.textContent = t;
       }
+      // Réal et date manquent tous les deux : lus ensemble
+      if (needsDir(c) && needsDate(c)) await lireInfos(c.dataset.filmId, c.dataset.tmdbId, true, true);
       if (needsDir(c)) {
-        const dir = await resolveDirector(c.dataset.filmId, c.dataset.tmdbId, c.dataset.mediaType);
+        const dir = await resolveDirector(c.dataset.filmId, c.dataset.tmdbId);
         const span = c.querySelector('.card-director');
         if (span) span.textContent = dir;
         changed = true;
@@ -1514,7 +1555,8 @@ async function openTmdbItem(item) {
   document.body.style.overflow = 'hidden';
   navLater('open');
   try {
-    const detail = await tmdbDetails(item.id, item.media_type || 'movie');
+    const detail = await tmdbDetails(item.id, item.media_type || 'movie', true);
+    if (detail['watch/providers']) watchCache.set(id, detail['watch/providers'].results?.FR || {});
     // L'utilisateur a pu fermer la fiche, ou en ouvrir une autre, pendant le
     // chargement : ne pas la rouvrir, ne pas remplacer l'autre
     if (!toujoursLa()) return;
@@ -1522,7 +1564,7 @@ async function openTmdbItem(item) {
     openModal(film, { tmdbOnly: true });
   } catch (e) {
     if (!toujoursLa()) return;
-    body.innerHTML = `<div class="error-inline" style="margin: 20px;">erreur : ${escapeHtml(e.message)}</div>`;
+    body.innerHTML = `<div class="error-inline" style="margin: 20px;">${escapeHtml(messageErreur(e))}</div>`;
   }
 }
 
@@ -1612,6 +1654,23 @@ const RECO_SIG = (() => {
   return (h >>> 0).toString(36);
 })();
 
+// Erreur dont le message est déjà une phrase à montrer (messageErreur)
+function erreurClaire(message) { return Object.assign(new Error(message), { clair: true }); }
+// TMDB n'a pas répondu (sans statut) ou a refusé : ce qui se passe et quoi
+// faire, jamais le texte du navigateur (« Failed to fetch »)
+function erreurTmdb(statut) {
+  return erreurClaire(!statut && navigator.onLine === false ? 'pas de connexion internet : vérifie ton réseau, puis réessaie'
+    : !statut ? 'tmdb, le catalogue de films, ne répond pas : vérifie ta connexion, ou réessaie dans quelques minutes'
+    : statut === 404 ? 'cette fiche n\'existe plus sur tmdb, le catalogue de films'
+    : statut === 429 ? 'trop de demandes à la fois à tmdb : attends une minute, puis réessaie'
+    : statut < 500 ? 'tmdb, le catalogue de films, refuse la demande : réessaie plus tard'
+    : 'tmdb, le catalogue de films, est en panne : réessaie dans quelques minutes');
+}
+// Le même message, à la place des films
+function grilleErreur(e) {
+  return `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">${escapeHtml(messageErreur(e))}</div>`;
+}
+
 // Fetch TMDB tolérant : null en cas d'échec, nouvel essai sur 429 — le calcul
 // fait des centaines d'appels, un 429 avalé en silence tronquerait le pool.
 // fetch vers TMDB, avec nouvel essai (1 s, puis 2 s) après un refus « trop de
@@ -1619,7 +1678,8 @@ const RECO_SIG = (() => {
 // Découvrir, profils) et TMDB borne le débit. Même réponse que fetch sinon.
 async function tmdbFetch(url) {
   for (let essai = 0; ; essai++) {
-    const r = await fetch(url);
+    let r;
+    try { r = await fetch(url); } catch { throw erreurTmdb(); }
     if (r.status !== 429 || essai === 2) return r;
     await new Promise(ok => setTimeout(ok, 1000 * (essai + 1)));
   }
@@ -1643,11 +1703,6 @@ async function mapWithConcurrency(items, n, fn) {
     while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); }
   }));
   return out;
-}
-
-async function tmdbRecoList(type, tmdbId, kind) {
-  const d = await tmdbJson(`${TMDB_BASE}/${type}/${tmdbId}/${kind}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&page=1`);
-  return (d?.results || []).map(it => ({ ...it, media_type: it.media_type || type }));
 }
 
 // Profil d'un film pour la reco (mots-clés, genres, réal, casting, pays,
@@ -1692,11 +1747,25 @@ function purgeTmdbMemories() {
     if (canal && !(Date.now() - canal.ts < TMDB_CACHE_MAX)) localStorage.removeItem('films_canal_fr');
   } catch {}
 }
-async function recoProfile(cache, type, tmdbId) {
+// pourCarte : le film sera sans doute affiché, sa sortie française vient avec
+async function recoProfile(cache, type, tmdbId, pourCarte) {
   const key = type + '-' + tmdbId;
   if (cache.has(key)) return cache.get(key);
-  const d = await tmdbJson(`${TMDB_BASE}/${type}/${tmdbId}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&append_to_response=credits,keywords`);
+  const sortie = pourCarte && type === 'movie' && !releaseFrCache.has(key) ? ',release_dates' : '';
+  const d = await tmdbJson(`${TMDB_BASE}/${type}/${tmdbId}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&append_to_response=credits,keywords${sortie}`);
+  return d && noterProfil(cache, type, tmdbId, d);
+}
+// Un film aimé (Reco) : son profil, ses recos et ses « similaires » TMDB, en une demande
+async function recoSource(cache, s) {
+  const type = s.type === 'tv' ? 'tv' : 'movie', garde = cache.get(type + '-' + s.tmdb_id);
+  const d = await tmdbJson(`${TMDB_BASE}/${type}/${s.tmdb_id}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`
+    + `&append_to_response=${garde ? '' : 'credits,keywords,'}recommendations,similar`);
   if (!d) return null;
+  const liste = l => (l?.results || []).map(it => ({ ...it, media_type: it.media_type || type }));
+  return { s, prof: garde || noterProfil(cache, type, s.tmdb_id, d), recos: liste(d.recommendations), similar: liste(d.similar) };
+}
+function noterProfil(cache, type, tmdbId, d) {
+  noterInfos(type + '-' + tmdbId, d);
   const dirs = type === 'tv' ? (d.created_by || []) : (d.credits?.crew || []).filter(c => c.job === 'Director');
   let countries = (d.production_countries || []).map(c => c.iso_3166_1);
   if (!countries.length && Array.isArray(d.origin_country)) countries = d.origin_country;
@@ -1710,7 +1779,7 @@ async function recoProfile(cache, type, tmdbId) {
     v: d.vote_count || 0,
     t: Date.now(),
   };
-  cache.set(key, prof);
+  cache.set(type + '-' + tmdbId, prof);
   return prof;
 }
 
@@ -1768,19 +1837,11 @@ async function buildRecoPool(sources, onProgress) {
   const keyOf = it => typeOf(it.media_type) + '-' + it.id;
 
   // 1a. Chaque film aimé : son profil, ses recos et ses « similaires » TMDB
-  const perSource = (await mapWithConcurrency(sources, 6, async s => {
-    const type = typeOf(s.type);
-    const [prof, recos, similar] = await Promise.all([
-      recoProfile(cache, type, s.tmdb_id),
-      tmdbRecoList(type, s.tmdb_id, 'recommendations'),
-      tmdbRecoList(type, s.tmdb_id, 'similar'),
-    ]);
-    return prof ? { s, prof, recos, similar } : null;
-  })).filter(Boolean);
-  // Aucun profil récupéré pour aucun film aimé : TMDB ne répond pas (réseau, panne,
+  const perSource = (await mapWithConcurrency(sources, 6, s => recoSource(cache, s))).filter(Boolean);
+  // Aucune réponse pour aucun film aimé : TMDB ne répond pas (réseau, panne,
   // clé refusée). Le dire, plutôt qu'une grille vide « rien à recommander », et
   // ne rien mettre en cache
-  if (sources.length && !perSource.length) throw new Error('tmdb ne répond pas, réessaie plus tard');
+  if (sources.length && !perSource.length) throw erreurTmdb();
 
   // 1b. Candidats : hors collection, assez de votes pour être jugés
   const candidates = new Map();
@@ -1869,10 +1930,11 @@ const GOUTS = { ressemblance: 0.40, pays: 0.35, genres: 0.25, voisins: 5, presen
 async function classerSelonGouts(items, onProgress) {
   const cache = loadRecoProfiles();
   const aimes = state.films.filter(f => f.user?.statut === 'vu' && f.type === 'movie' && f.tmdb_id && f.user.rating >= 4);
-  const ids = [...new Set([...aimes.map(f => f.tmdb_id), ...items.map(it => it.id)])];
+  const aClasser = new Set(items.map(it => it.id));
+  const ids = [...new Set([...aimes.map(f => f.tmdb_id), ...aClasser])];
   let fait = 0;
   await mapWithConcurrency(ids, 8, async id => {
-    await recoProfile(cache, 'movie', id);
+    await recoProfile(cache, 'movie', id, aClasser.has(id));
     if (onProgress) onProgress(++fait, ids.length);
   });
   saveRecoProfiles(cache);
@@ -1978,7 +2040,7 @@ function etiquetteLyon() {
 // filtres genre et pays et les tris du menu (« selon tes goûts » par défaut)
 async function parcourirLyon(filters, count, onProgress) {
   await chargerLyon();
-  if (!lyon) throw new Error('programme des cinémas pas encore disponible');
+  if (!lyon) throw erreurClaire('le programme des cinémas n\'est pas arrivé : recharge la page dans quelques minutes');
   const items = lyon.films.filter(f => f.tmdb && aLyon('movie-' + f.tmdb)).map(f => ({
     id: f.tmdb, media_type: 'movie', title: f.titre_tmdb || f.titre, original_title: f.original_title,
     name: f.titre, // titre d'AlloCiné, cherché lui aussi
@@ -2115,7 +2177,7 @@ async function fetchAndRenderReco(forceRefresh = false) {
     } catch (e) {
       refreshBtn.disabled = false;
       if (state.view !== 'reco') return;
-      grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">erreur : ${escapeHtml(e.message)}</div>`;
+      grid.innerHTML = grilleErreur(e);
       countEl.textContent = '0';
       return;
     }
@@ -4075,7 +4137,7 @@ async function tmdbSearch(query) {
   const fetchPage = async (page) => {
     const url = `${TMDB_BASE}/search/multi?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&query=${encodeURIComponent(query)}&page=${page}&include_adult=false`;
     const r = await tmdbFetch(url);
-    if (!r.ok) throw new Error('TMDB search ' + r.status);
+    if (!r.ok) throw erreurTmdb(r.status);
     return (await r.json()).results || [];
   };
   const [p1, p2] = await Promise.all([fetchPage(1), fetchPage(2).catch(() => [])]);
@@ -4136,11 +4198,11 @@ async function tmdbSearch(query) {
   return deduped;
 }
 
-async function tmdbDetails(id, type) {
+async function tmdbDetails(id, type, offres) { // offres : « où le voir » aussi (fiche)
   const path = type === 'tv' ? 'tv' : 'movie';
-  const url = `${TMDB_BASE}/${path}/${id}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&append_to_response=credits,videos&include_video_language=fr,en`;
+  const url = `${TMDB_BASE}/${path}/${id}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&append_to_response=credits,videos${offres ? ',watch/providers' : ''}&include_video_language=fr,en`;
   const r = await tmdbFetch(url);
-  if (!r.ok) throw new Error('TMDB details ' + r.status);
+  if (!r.ok) throw erreurTmdb(r.status);
   return await r.json();
 }
 
@@ -4233,7 +4295,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
   // Erreur HTTP (TMDB en panne, 429) : une erreur, pas une liste vide (qui
   // dirait « aucun film, élargis tes filtres » et resterait gardée toute la visite)
   const page1 = () => tmdbFetch(baseUrl + '&page=1').then(r => {
-    if (!r.ok) throw new Error('tmdb ne répond pas (' + r.status + ')');
+    if (!r.ok) throw erreurTmdb(r.status);
     return r.json();
   });
   // « prochainement » : les ressorties de vieux films (classiques ressortis en
@@ -4309,7 +4371,7 @@ const DISCOVER_NO_BOOST = ['IN'];   // films indiens (sorties pour la diaspora)
 async function capUSShare(list, count) {
   const cache = loadRecoProfiles();
   const typeOf = it => it.media_type === 'tv' ? 'tv' : 'movie';
-  await mapWithConcurrency(list, 8, it => recoProfile(cache, typeOf(it), it.id));
+  await mapWithConcurrency(list, 8, it => recoProfile(cache, typeOf(it), it.id, true));
   saveRecoProfiles(cache);
   const countries = it => cache.get(typeOf(it) + '-' + it.id)?.p || [];
   const isUS = it => countries(it).includes('US');
@@ -4591,17 +4653,11 @@ async function enrichFilmNames(film) {
   const sleep = ms => new Promise(res => setTimeout(res, ms));
   try {
     const path = film.type === 'tv' ? 'tv' : 'movie';
-    const r = await tmdbFetch(`${TMDB_BASE}/${path}/${film.tmdb_id}/credits?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`);
+    const r = await tmdbFetch(`${TMDB_BASE}/${path}/${film.tmdb_id}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&append_to_response=credits`);
     if (!r.ok) return;
-    const credits = await r.json();
-    const people = [...(credits.cast || []), ...(credits.crew || [])];
+    const d = await r.json(), credits = d.credits || {};
     // Les créateurs de séries ne figurent pas dans les credits
-    if (film.type === 'tv') {
-      try {
-        const dr = await tmdbFetch(`${TMDB_BASE}/tv/${film.tmdb_id}?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`);
-        if (dr.ok) people.push(...((await dr.json()).created_by || []));
-      } catch {}
-    }
+    const people = [...(credits.cast || []), ...(credits.crew || []), ...(d.created_by || [])];
     const latinName = async (person) => {
       let nm = bestPersonName(person);
       if (hasNonLatin(nm) && person.id) { await sleep(200); nm = (await fetchLatinNameById(person.id)) || nm; }
@@ -4775,7 +4831,7 @@ async function refreshTmdbData() {
         + (rates ? ` · ${rates} à réessayer` : ''), 'success');
     }
   } catch (e) {
-    showToast('relecture tmdb interrompue : ' + e.message, 'error');
+    showToast('relecture tmdb interrompue : ' + messageErreur(e), 'error');
   } finally {
     box.hidden = true;
     tmdbRefreshRunning = false;
@@ -4791,13 +4847,13 @@ async function refreshTmdbData() {
 
 // ----------------- GITHUB --------------------
 async function ghTestToken() {
-  if (!REPO) throw new Error('admin disponible uniquement sur github pages');
+  if (!REPO) throw erreurClaire('le mode édition marche seulement sur le site en ligne');
   const r = await fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}`, {
     headers: { 'Authorization': `token ${admin.ghToken}`, 'Accept': 'application/vnd.github+json' }
   });
-  if (r.status === 401 || r.status === 403) throw new Error('token github invalide ou sans permission');
-  if (r.status === 404) throw new Error('repo ' + REPO.owner + '/' + REPO.repo + ' inaccessible avec ce token');
-  if (!r.ok) throw new Error('github injoignable (' + r.status + ')');
+  if (r.status === 401 || r.status === 403) throw erreurClaire('token github invalide ou sans permission');
+  if (r.status === 404) throw erreurClaire('ce token ne donne pas accès au dépôt ' + REPO.owner + '/' + REPO.repo);
+  if (!r.ok) throw erreurClaire('github est en panne : réessaie dans quelques minutes');
 }
 
 async function ghGetFile(path) {
@@ -4997,16 +5053,21 @@ async function doSaveFilmsToGithub(message) {
   }
 }
 
-// Message d'erreur compréhensible pour les cas connus (sinon le message brut)
+// Message d'erreur compréhensible ; pour un cas inconnu, quoi faire, et le
+// texte d'origine en détail
 function messageErreur(e) {
+  if (e && e.clair) return e.message;
   const m = String((e && e.message) || e || '');
   if (/failed to fetch|networkerror|load failed/i.test(m)) return 'connexion perdue : l\'enregistrement n\'est peut-être pas passé, réessaie (sans risque)';
   if (/ 401|bad credentials/i.test(m)) return 'mode édition verrouillé ou token refusé par GitHub';
+  if (/github \w+ 403/.test(m)) return 'github refuse : token sans permission, ou trop de demandes à la fois. réessaie dans quelques minutes';
+  if (/github \w+ 5\d\d/.test(m)) return 'github est en panne : l\'enregistrement n\'est peut-être pas passé, réessaie plus tard (sans risque)';
   if (/ 409|does not match/i.test(m)) return 'le fichier vient encore de changer sur un autre appareil, réessaie';
   if (/quota|setitem/i.test(m)) return 'ce navigateur refuse de garder le code (stockage plein ou interdit)';
   if (/clé appareil absente/.test(m)) return 'le navigateur a effacé la clé de cet appareil : utilise « code oublié, tout recommencer » et recolle un token';
   if (/atob|correctly encoded/i.test(m)) return 'code enregistré illisible : utilise « code oublié, tout recommencer »';
-  return m;
+  console.error(e);
+  return 'quelque chose s\'est mal passé : recharge la page, puis réessaie' + (m ? ' (détail : ' + m + ')' : '');
 }
 
 // ----------------- TOAST --------------------
@@ -5016,7 +5077,8 @@ function showToast(msg, type = '') {
   el.textContent = msg;
   el.className = 'toast show ' + type;
   clearTimeout(toastMinuterie); // celle du message précédent effacerait celui-ci trop tôt
-  toastMinuterie = setTimeout(() => el.className = 'toast', 3500);
+  // Une erreur dit quoi faire : le temps de la lire
+  toastMinuterie = setTimeout(() => el.className = 'toast', type === 'error' ? 7000 : 3500);
 }
 
 // ----------------- ADMIN SETUP --------------------
@@ -5571,7 +5633,7 @@ async function handleRematchSearch(query) {
     }
   } catch (e) {
     if (seq !== rematchSearchSeq) return;
-    statusEl.textContent = 'erreur : ' + e.message;
+    statusEl.textContent = 'erreur : ' + messageErreur(e);
   }
 }
 
@@ -6201,7 +6263,8 @@ function majHabillage() {
   // Visible dès le départ (index.html), vide tant que films.json n'est pas
   // arrivé : sa place est réservée, la page ne saute pas au chargement
   const b = document.getElementById('bandeau-page');
-  b.hidden = !c;
+  // Films pas arrivés : bandeau vide retiré, le message se voit sans défiler
+  b.hidden = !c || !!grid.querySelector('.films-absents');
   if (c && state.films.length) {
     b.style.setProperty('--bandeau-couleur', c.couleur);
     b.style.setProperty('--bandeau-teinte', c.teinte + 'deg');

@@ -36,12 +36,12 @@ def rien_ne_bouge_hors_de_l_ecran(self):
       .filter(a => a.effect.getComputedTiming().iterations === Infinity).map(a => a.playState)'''
     self.assertIn('running', self.js(bandeau))
     self.js('window.scrollTo({ top: 3000, behavior: "instant" });0')
-    self.page.wait_for_timeout(500)
-    self.assertEqual(self.js(SANS_FIN)[1], 0, 'animations hors de l\'écran, au milieu des stats')
-    self.assertEqual(set(self.js(bandeau)), {'paused'}, 'le bandeau bouge encore')
+    # Attendu, pas mesuré à un instant fixe : un ordinateur chargé réagit plus tard
+    etat = lambda e: self.attendre(lambda: set(self.js(bandeau)) == {e}, 5)
+    self.assertTrue(etat('paused'), 'le bandeau bouge encore')
+    self.assertTrue(self.attendre(lambda: self.js(SANS_FIN)[1] == 0, 5), 'animations hors de l\'écran, au milieu des stats')
     self.js('window.scrollTo({ top: 0, behavior: "instant" });0')
-    self.page.wait_for_timeout(500)
-    self.assertEqual(set(self.js(bandeau)), {'running'}, 'le bandeau ne repart pas')
+    self.assertTrue(etat('running'), 'le bandeau ne repart pas')
 
 
 class Performance(Banc):

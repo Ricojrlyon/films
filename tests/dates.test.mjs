@@ -58,7 +58,8 @@ test('D9 : messages d\'erreur compréhensibles', () => {
   assert.match(ctx.messageErreur(new Error('Failed to fetch')), /connexion perdue/);
   assert.match(ctx.messageErreur(new Error('github put 401: Bad credentials')), /token refusé/);
   assert.match(ctx.messageErreur(new Error('github put 409: conflict')), /changer sur un autre appareil/);
-  assert.equal(ctx.messageErreur(new Error('autre chose')), 'autre chose');
+  ctx.console = { ...console, error() {} }; // le cas inconnu est aussi écrit dans la console
+  assert.match(ctx.messageErreur(new Error('autre chose')), /recharge la page, puis réessaie \(détail : autre chose\)/);
 });
 
 test('D10 : un enregistrement en cours est compté (la page demande avant de se fermer)', async () => {

@@ -84,6 +84,70 @@ test('P8 : série sans créateur, pas redemandée à chaque rendu', async () => 
   assert.equal(appels, 1);
 });
 
+// TMDB simulé : ce que chaque adresse demande, et rien d'autre
+function fauxTmdb(ctx, liste) {
+  const appels = [];
+  const sorties = { results: [{ iso_3166_1: 'US', release_dates: [{ type: 3, release_date: '2024-01-05T00:00:00.000Z' }] },
+    { iso_3166_1: 'FR', release_dates: [{ type: 4, release_date: '2024-09-01T00:00:00.000Z' }, { type: 3, release_date: '2024-03-20T00:00:00.000Z' }] }] };
+  const morceaux = {
+    credits: { cast: [{ id: 7 }], crew: [{ id: 9, job: 'Director', name: 'Réal Une', original_name: 'Réal Une', gender: 1 }, { id: 8, job: 'Editor', name: 'X' }] },
+    keywords: { keywords: [{ id: 1 }, { id: 2 }] }, release_dates: sorties, 'watch/providers': { results: {} },
+    recommendations: { results: liste || [] }, similar: { results: [] },
+  };
+  ctx.fetch = async url => {
+    const u = new URL(url), chemin = u.pathname.replace('/3/', '/');
+    appels.push(chemin);
+    const seul = chemin.match(/^\/movie\/\d+\/(.+)$/);
+    if (seul) return reponse(morceaux[seul[1]]);
+    const d = { id: 1, title: 'A', genres: [{ id: 18 }], production_countries: [{ iso_3166_1: 'FR' }], vote_count: 500 };
+    for (const m of (u.searchParams.get('append_to_response') || '').split(',').filter(Boolean)) d[m] = morceaux[m];
+    return reponse(d);
+  };
+  return appels;
+}
+function carteFilm(ctx, id) {
+  const cases = { '.card-title': { textContent: 'Titre' }, '.card-director': { textContent: '' }, '.card-year': { textContent: '01/2024' } };
+  ctx.document = { querySelectorAll: () => [{ isConnected: true, dataset: { tmdbId: String(id), filmId: 'movie-' + id, mediaType: 'movie', release: '2024-01-05' },
+    querySelector: s => cases[s] }] };
+  return () => [cases['.card-director'].textContent, cases['.card-year'].textContent];
+}
+
+test('M6.2 : réal et date d\'une carte, une seule demande', async () => {
+  const { ctx } = chargerApp();
+  const appels = fauxTmdb(ctx), lire = carteFilm(ctx, 1);
+  await ctx.fillCardMeta();
+  assert.deepEqual(lire(), ['Réal Une', '03/2024']);
+  assert.equal(appels.length, 1, appels.join(' '));
+});
+
+test('M6.2 : un film déjà lu pour classer la liste n\'est pas redemandé pour sa carte', async () => {
+  const { ctx } = chargerApp();
+  const appels = fauxTmdb(ctx), lire = carteFilm(ctx, 1);
+  await ctx.classerSelonGouts([{ id: 1, vote_count: 500 }]);
+  await ctx.fillCardMeta();
+  assert.deepEqual(lire(), ['Réal Une', '03/2024']);
+  assert.equal(appels.length, 1, appels.join(' '));
+});
+
+test('M6.2 : Reco, une seule demande par film aimé', async () => {
+  const { ctx } = chargerApp();
+  const appels = fauxTmdb(ctx, [{ id: 50, title: 'Voisin', vote_count: 500, media_type: 'movie' }]);
+  const pool = await ctx.buildRecoPool([1, 2].map(n => ({ id: 'movie-' + n, tmdb_id: n, type: 'movie', user: { statut: 'vu', rating: 5 } })));
+  assert.equal(pool.map(f => f.id).join(), '50');
+  assert.equal(appels.length, 3, appels.join(' ')); // les deux films aimés, puis le voisin
+});
+
+test('M6.2 : demande groupée en échec, le réal est redemandé au rendu suivant', async () => {
+  const { ctx } = chargerApp();
+  fauxTmdb(ctx);
+  const marche = ctx.fetch, lire = carteFilm(ctx, 1);
+  ctx.fetch = async () => reponse({}, 500);
+  await ctx.fillCardMeta();
+  ctx.fetch = marche;
+  await ctx.fillCardMeta();
+  assert.equal(lire()[0], 'Réal Une');
+});
+
 test('P9 : TMDB refuse un instant (429), la liste arrive quand même', async () => {
   const { ctx } = chargerApp();
   let appels = 0;

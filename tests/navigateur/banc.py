@@ -62,7 +62,9 @@ def reponse_tmdb(url):
         return {**_film(id_, 'Film %d' % id_), 'genres': [], 'runtime': 100, 'overview': '',
                 'production_countries': [{'iso_3166_1': 'FR', 'name': 'France'}],
                 'credits': {'cast': [], 'crew': []}, 'keywords': {'keywords': []}, 'videos': {'results': []},
-                'release_dates': {'results': []}, 'external_ids': {}, 'backdrop_path': None}
+                'release_dates': {'results': []}, 'external_ids': {}, 'backdrop_path': None,
+                'watch/providers': {'results': {}}, 'alternative_titles': {'titles': []},
+                'recommendations': {'results': []}, 'similar': {'results': []}}
     if chemin.endswith('/watch/providers'):
         return {'results': {}}
     if '/genre/' in chemin:

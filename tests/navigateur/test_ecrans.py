@@ -21,7 +21,7 @@ class Ecrans(Banc):
         self.ctx.add_init_script('window.__regles.push({ motif: "films.json", statut: 500 })')
         self.page.goto(self.base + '/index.html')
         self.page.wait_for_timeout(2500)  # Lyon, Canal+, au ciné sont arrivés depuis
-        self.assertIn('impossible de charger films.json', self.js('document.getElementById("grid").innerText'))
+        self.assertIn('impossible de charger les films', self.js('document.getElementById("grid").innerText'))
 
     # Depuis le 2026-11-13, la case de Découvrir cherche dans la catégorie
     # affichée, et la recherche dans tout TMDB est dans l'onglet « explorer »

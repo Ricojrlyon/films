@@ -45,6 +45,7 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 - **Note** : 1 à 5 étoiles, ou 6 = coup de cœur (❤). Sur 10 : 2, 4, 6, 8, 9,5, 10.
 - **`date_vue`** : `AAAA`, `AAAA-MM` ou `before-2022`.
 - **Genres des personnes** : 0 inconnu, 1 femme, 2 homme (TMDB). Un film « réalisé par une femme » compte au moins une femme à la réalisation (`genreReal`).
+- **Téléchargements** : `films.json` n'est repris que si sa version en ligne a changé (`lireFilms`) ; ce que TMDB sait d'un film est demandé en une fois (`append_to_response`, `lireInfos`).
 - **Règle TMDB des 6 mois** : rien de TMDB n'est gardé plus de 6 mois. Le mode édition relit les fiches de plus de 5 mois à son ouverture (pas de ticket de rappel).
 
 ## Robots
