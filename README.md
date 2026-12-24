@@ -56,7 +56,7 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 
 ## Mode édition et sécurité
 
-- Token GitHub fine-grained (Contents, ce seul dépôt), chiffré avec ton code (PBKDF2 + AES-GCM) dans le navigateur ; le code le déverrouille à chaque session.
+- Token GitHub fine-grained (Contents, ce seul dépôt), chiffré avec ton code (PBKDF2 + AES-GCM) et une clé propre à chaque appareil (IndexedDB, illisible par un script) ; le code le déverrouille à chaque session. Le token chiffré copié seul ne sert à rien. Si le navigateur efface cette clé, il faut recoller un token.
 - Actif seulement sur `*.github.io`. Le dépôt est public, `films.json` compris.
 - `ricojrlyon.github.io` peut héberger d'autres sites, qui partagent le même stockage du navigateur.
 - Conflit entre deux appareils (409) : fusion film par film ; un film modifié ici depuis le dernier enregistrement garde sa version.

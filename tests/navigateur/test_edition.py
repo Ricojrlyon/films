@@ -249,5 +249,69 @@ class Edition(Banc):
         self.assertIn('erreur', self.js('document.getElementById("rematch-status").textContent'))
 
 
+    # ---- échec d'enregistrement (audit, lot 4)
+    def test_une_note_jamais_envoyee_n_ecrase_pas_l_autre_appareil(self):
+        self.pret()
+        a, b = self.vus()[:2]
+        self.ouvre(a)
+        self.js('(() => { __gh.panne = 500; })()')
+        self.page.click('.edit-form .rating-chip:not(.active)[data-rating="5"], .edit-form .rating-chip:not(.active)[data-rating="4"]')
+        self.page.click('.edit-form .edit-save')
+        self.attendre_envoi()
+        self.assertIn('erreur', self.js('document.querySelector(".edit-form-error").textContent'))
+        self.assertTrue(self.js('document.getElementById("modal-backdrop").classList.contains("open")'), 'la saisie reste à l\'écran')
+        self.js('(() => { __gh.panne = 0; })()')
+        self.page.keyboard.press('Escape')
+        self.page.evaluate('id => __gh.ailleurs(id, 1)', a)  # noté sur l'autre appareil
+        self.ouvre(b)
+        self.page.select_option('.edit-form select[data-field="lieu"]', 'Stremio')
+        self.page.click('.edit-form .edit-save')
+        self.attendre_envoi(3)
+        self.assertEqual(self.journal(), [500, 409, 200])
+        self.assertEqual(self.film(a)['user']['rating'], 1, 'la note faite ailleurs')
+        self.assertEqual(self.film(b)['user']['lieu'], 'Stremio')
+
+    # ---- dates saisies
+    def test_dates_impossibles_refusees_dans_la_fiche(self):
+        self.pret()
+        id_ = self.vus()[0]
+        self.page.clock.set_fixed_time('2026-05-10T12:00:00')
+        self.ouvre(id_)
+        erreur = lambda: self.js('(() => { const e = document.querySelector(".edit-form-error"); return e.style.display === "none" ? "" : e.textContent; })()')
+        for annee, mois, attendu in (('2026', '12', 'décembre 2026 n\'est pas encore arrivé'), ('', '03', 'ajoute l\'année')):
+            self.page.fill('#edit-date-year', annee)
+            self.page.select_option('#edit-date-month', mois)
+            self.page.click('.edit-form .edit-save')
+            self.page.wait_for_timeout(300)
+            self.assertIn(attendu, erreur())
+        self.assertEqual(self.journal(), [], 'une date impossible a été envoyée')
+        self.page.fill('#edit-date-year', '2026')
+        self.page.select_option('#edit-date-month', '05')
+        self.page.click('.edit-form .edit-save')
+        self.attendre_envoi()
+        self.assertEqual(self.film(id_)['user']['date_vue'], '2026-05')
+
+    def test_dates_impossibles_refusees_a_l_ajout(self):
+        self.pret()
+        self.page.clock.set_fixed_time('2026-05-10T12:00:00')
+        self.cherche()
+        self.remplit_vu(note=4, annee='2026', mois='12')
+        self.page.click('#tmdb-add-save')
+        self.page.wait_for_timeout(300)
+        self.assertIn('n\'est pas encore arrivé', self.js('document.getElementById("toast").textContent'))
+        self.page.fill('#tmdb-add-year', '')
+        self.page.click('#tmdb-add-save')
+        self.page.wait_for_timeout(300)
+        self.assertIn('ajoute l\'année', self.js('document.getElementById("toast").textContent'))
+        self.assertEqual(self.journal(), [])
+
+    # ---- bouton « enrichir » retiré
+    def test_plus_de_bouton_enrichir(self):
+        self.pret()
+        self.page.click('.nav-btn[data-page="stats"]')
+        self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
+        self.assertNotIn('enrichir', self.js('document.getElementById("stats-page").textContent'))
+
+
 if __name__ == '__main__':
     unittest.main()

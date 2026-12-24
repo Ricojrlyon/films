@@ -104,3 +104,58 @@ test('D3 : re-match vers un film déjà dans la collection refusé', async () =>
   assert.equal(new Set(ids).size, ids.length, 'doublon d\'id créé');
   assert.equal(statut.textContent, 'ce film est déjà dans ta collection');
 });
+
+test('D12 : une note jamais enregistrée ne gagne pas contre une note faite ailleurs', async () => {
+  const { ctx, app, gh } = monter([film(1, 'vu', 2), film(2, 'vu', 3)]);
+  gh.coupe = true;                                        // connexion perdue pendant l'envoi
+  assert.match((await noter(ctx, 'movie-1', 5)).textContent, /erreur/);
+  gh.ailleurs(fs => { distant({ films: fs }, 'movie-1').user.rating = 1; }); // téléphone : X à 1
+  await noter(ctx, 'movie-2', 4);                         // ici, plus tard : Y, conflit, fusion
+  assert.equal(distant(gh, 'movie-1').user.rating, 1, 'la note faite ailleurs est écrasée par une note jamais envoyée');
+  assert.equal(distant(gh, 'movie-2').user.rating, 4);
+  assert.equal(app.state.films.find(f => f.id === 'movie-1').user.rating, 1);
+});
+
+test('D12 : même chose quand l\'échec arrive après un conflit', async () => {
+  const { ctx, gh } = monter([film(1, 'vu', 2), film(2, 'vu', 3)]);
+  gh.ailleurs(fs => { distant({ films: fs }, 'movie-1').user.rating = 1; });
+  gh.couperApresConflit = true;                           // conflit, puis connexion perdue
+  await noter(ctx, 'movie-1', 5);
+  gh.couperApresConflit = false;
+  await noter(ctx, 'movie-2', 4);
+  assert.equal(distant(gh, 'movie-1').user.rating, 1, 'la note faite ailleurs est écrasée par l\'ancienne note');
+  assert.equal(distant(gh, 'movie-2').user.rating, 4);
+});
+
+test('D12 : un second essai après l\'échec enregistre bien', async () => {
+  const { ctx, gh } = monter([film(1, 'vu', 2), film(2, 'vu', 3)]);
+  gh.coupe = true;
+  await noter(ctx, 'movie-1', 5);
+  await noter(ctx, 'movie-1', 5);
+  assert.equal(distant(gh, 'movie-1').user.rating, 5);
+});
+
+test('D12 : l\'échec d\'une modification n\'oublie pas la suivante du même film', async () => {
+  const { ctx, app, gh } = monter([film(1, 'vu', 2), film(2, 'vu', 3)]);
+  gh.ailleurs(fs => { distant({ films: fs }, 'movie-2').user.rating = 1; });
+  gh.coupe = true;                                        // le premier des deux envois échoue, le second est en conflit
+  await Promise.all([noter(ctx, 'movie-1', 5), noter(ctx, 'movie-1', 4)]);
+  assert.equal(distant(gh, 'movie-1').user.rating, 4);
+  assert.equal(app.sessionChanges.edited.size, 0);
+});
+
+test('D12 : un re-match qui échoue n\'écrase rien plus tard', async () => {
+  const { ctx, app, gh } = monter([film(1, 'vu', 2), film(2, 'vu', 3)]);
+  ctx.document = { getElementById: () => trou(), querySelector: () => trou(), querySelectorAll: () => [] };
+  ctx.tmdbDetails = async id => ({ id });
+  ctx.buildFilmFromTmdb = (d, type) => ({ id: type + '-' + d.id, type, tmdb_id: d.id, title: 'Film ' + d.id, source: {} });
+  app.admin.pendingRematchFilmId = 'movie-1';
+  for (const id of [1, 7]) {                              // même fiche, puis une autre
+    gh.coupe = true;
+    await ctx.confirmRematch({ id, media_type: 'movie', title: 'Film ' + id });
+  }
+  for (const [nom, liste] of Object.entries(app.sessionChanges)) assert.equal(liste.size, 0, 'marque restée : ' + nom);
+  gh.ailleurs(fs => { distant({ films: fs }, 'movie-1').user.rating = 1; });
+  await noter(ctx, 'movie-2', 4);
+  assert.equal(distant(gh, 'movie-1').user.rating, 1);
+});

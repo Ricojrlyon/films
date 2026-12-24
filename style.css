@@ -1813,9 +1813,6 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
 }
 .reco-refresh:hover { color: var(--warm); border-color: var(--warm); }
 .reco-refresh:disabled { opacity: 0.5; cursor: not-allowed; }
-/* Enrichissements des stats : réservés au mode édition (sans lui, rien ne peut
-   être enregistré). Cette règle l'emporte sur l'affichage décidé par le code */
-body:not(.admin-mode) #gender-enrich-wrap { display: none !important; }
 
 /* TMDB-only actions in modal */
 .tmdb-actions {

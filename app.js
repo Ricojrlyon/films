@@ -2361,29 +2361,16 @@ function openModal(f, opts) {
       const rating = ratingBtn ? parseInt(ratingBtn.dataset.rating, 10) : null;
       const favorite = rating === RATING_FAV;
       const lieu = document.getElementById('tmdb-add-lieu').value || null;
-      const beforeChk = document.getElementById('tmdb-add-before');
-      const y = document.getElementById('tmdb-add-year').value.trim();
-      const m = document.getElementById('tmdb-add-month').value;
-      let dateVue = null, dateLabel = null;
-      if (beforeChk && beforeChk.checked) {
-        dateVue = 'before-2022';
-        dateLabel = 'avant 2022';
-      } else if (y) {
-        const currentYear = new Date().getFullYear();
-        if (!/^\d{4}$/.test(y) || parseInt(y, 10) < 1900 || parseInt(y, 10) > currentYear) {
-          showToast('année invalide (4 chiffres, entre 1900 et ' + currentYear + ')', 'error');
-          return;
-        }
-        dateVue = m ? (y + '-' + m) : y;
-        dateLabel = formatDateLabel(dateVue);
-      }
+      const vue = lireDateVue(document.getElementById('tmdb-add-before'),
+        document.getElementById('tmdb-add-year'), document.getElementById('tmdb-add-month'));
+      if (vue.erreur) { showToast(vue.erreur, 'error'); return; }
       const userData = {
         statut: 'vu',
         rating: rating,
         favorite,
         lieu: lieu,
-        date_vue: dateVue,
-        date_vue_label: dateLabel,
+        date_vue: vue.date,
+        date_vue_label: vue.label,
       };
       addTmdbFilmToCollection(f, 'vu', userData);
     });
@@ -3422,25 +3409,11 @@ function texteEcartNotes(femmes, hommes) {
 function renderGenderBalance() {
   const vus = state.films.filter(f => f.user?.statut === 'vu');
   const root = document.getElementById('gender-balance');
-  const enrichWrap = document.getElementById('gender-enrich-wrap');
 
   const withDirGender = vus.filter(f => f.director_gender && f.director_gender > 0).length;
   const withCastGender = vus.filter(f => (f.cast_genders || []).some(g => g > 0)).length;
-  // Reste-t-il des films à enrichir ? Basé sur la présence des champs
-  // (director_genders / cast_genders), pas sur la valeur du genre : un genre
-  // « inconnu » que TMDB ne fournit pas est déjà traité (director_genders posé),
-  // donc le bouton se masque au lieu de rester affiché à vie sur ces trous.
-  const needsEnrich = vus.some(f => f.type === 'movie' && f.tmdb_id && (!f.director_genders || !f.director_countries || !f.cast_genders));
-
-  // Show enrich button whenever data is missing, admin mode controls whether the
-  // button actually does anything (checked inside enrichGender itself).
-  // MUST be before any early return.
-  if (enrichWrap) {
-    enrichWrap.style.display = needsEnrich ? '' : 'none';
-  }
-
   if (withDirGender === 0 && withCastGender === 0) {
-    root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic; font-size: 13px;">active le mode édition (' + cadenasSvg(false, true) + ') puis clique "↻ enrichir les données de genre" ci-dessous.</div>';
+    root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic; font-size: 13px;">pas encore assez de données.</div>';
     return;
   }
 
@@ -3576,21 +3549,10 @@ async function fetchLatinNameById(personId) {
   return null;
 }
 
-/** Pays de naissance normalisé d'une personne TMDB (via place_of_birth). '' si inconnu. */
-async function fetchPersonCountry(personId) {
-  try {
-    const r = await tmdbFetch(`${TMDB_BASE}/person/${personId}?api_key=${encodeURIComponent(admin.tmdbKey)}`);
-    if (!r.ok) return '';
-    const p = await r.json();
-    return placeToCountry(p.place_of_birth);
-  } catch { return ''; }
-}
-
 // Pays de naissance des réalisateur·rices d'un film qu'on ajoute ou re-matche,
-// alignés sur director.split(', ') comme dans l'enrichissement de masse : le
-// film est complet tout de suite, et le bouton « enrichir » des stats ne
-// revient plus après chaque ajout. Si un appel TMDB échoue, le champ reste
-// absent : le bouton « enrichir » le rattrapera.
+// alignés sur director.split(', ') : le film est complet tout de suite. Si un
+// appel TMDB échoue, le champ reste absent jusqu'à la relecture TMDB du film
+// (refreshTmdbData).
 async function fillDirectorCountries(film) {
   const ids = film._director_ids;
   delete film._director_ids;
@@ -3599,96 +3561,6 @@ async function fillDirectorCountries(film) {
     tmdbJson(`${TMDB_BASE}/person/${id}?api_key=${encodeURIComponent(admin.tmdbKey)}`)));
   if (people.some(p => !p)) return;
   film.director_countries = people.map(p => placeToCountry(p.place_of_birth));
-}
-
-async function enrichGender() {
-  if (!admin.active || !admin.tmdbKey) return;
-  const btn = document.getElementById('gender-enrich-btn');
-  const status = document.getElementById('gender-enrich-status');
-
-  // Include films that:
-  // - are missing gender data, OR
-  // - still have non-Latin names (re-run even if gender was already set,
-  //   so a failed name fix can be retried after deploying improved logic)
-  const toEnrich = state.films.filter(
-    f => f.tmdb_id && f.type === 'movie' && (
-      !f.director_genders || !f.director_countries || !f.cast_genders ||
-      hasNonLatin(f.director || '') ||
-      (f.cast || []).some(c => hasNonLatin(c))
-    )
-  );
-  if (!toEnrich.length) { status.textContent = 'rien à enrichir.'; return; }
-  btn.disabled = true;
-  let done = 0;
-  status.textContent = `0 / ${toEnrich.length}…`;
-
-  for (const f of toEnrich) {
-    try {
-      // 1. Fetch credits (gender + name data)
-      const r = await tmdbFetch(
-        `${TMDB_BASE}/movie/${f.tmdb_id}/credits?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`
-      );
-      if (!r.ok) { done++; continue; }
-      const data = await r.json();
-      const rawCast = (data.cast || []).slice(0, 5);
-      f.cast_genders = rawCast.map(c => c.gender || 0);
-
-      // 2. Liste COMPLÈTE des réalisateurs (co-réalisations) + genres + pays de
-      //    naissance (via /person), noms latinisés — le tout aligné par index
-      const dirs = (data.crew || []).filter(c => c.job === 'Director');
-      const dirNames = [], dirGenders = [], dirCountries = [], seenDir = new Set();
-      for (const d of dirs) {
-        let nm = bestPersonName(d);
-        if (hasNonLatin(nm) && d.id) {
-          await new Promise(res => setTimeout(res, 300));
-          nm = (await fetchLatinNameById(d.id)) || nm;
-        }
-        if (!nm || seenDir.has(nm)) continue;
-        seenDir.add(nm); dirNames.push(nm); dirGenders.push(d.gender || 0);
-        let country = '';
-        if (d.id) {
-          await new Promise(res => setTimeout(res, 300));
-          country = await fetchPersonCountry(d.id);
-        }
-        dirCountries.push(country);
-      }
-      if (dirNames.length) {
-        f.director = dirNames.join(', ');
-        f.director_genders = dirGenders;
-        f.director_gender = dirGenders[0] || 0;
-        f.director_countries = dirCountries;
-      }
-
-      // 3. Reconstruire les noms depuis les MÊMES entrées TMDB que les genres.
-      // L'ancien code gardait les anciens noms par index face aux genres du
-      // casting actuel : si l'ordre TMDB avait changé depuis l'ajout du film,
-      // noms et genres se désalignaient durablement dans films.json.
-      const newCast = [];
-      for (const person of rawCast) {
-        let name = bestPersonName(person);
-        if (hasNonLatin(name) && person.id) {
-          await new Promise(res => setTimeout(res, 300));
-          name = (await fetchLatinNameById(person.id)) || name;
-        }
-        newCast.push(name);
-      }
-      f.cast = newCast;
-    } catch (_) { /* skip */ }
-
-    done++;
-    if (done % 5 === 0) status.textContent = `${done} / ${toEnrich.length}…`;
-    await new Promise(res => setTimeout(res, 300));
-  }
-
-  status.textContent = `${done} films enrichis. Sauvegarde…`;
-  try {
-    await saveFilmsToGithub('enrichi: données de genre + noms latinisés');
-    refreshStats();
-    status.textContent = `✓ ${done} films enrichis et sauvegardés.`;
-  } catch (e) {
-    status.textContent = `enrichissement ok mais erreur sauvegarde : ${e.message}`;
-  }
-  btn.disabled = false;
 }
 
 // Tes coups de cœur, année de visionnage par année (« avant 2022 » à la fin),
@@ -3993,18 +3865,56 @@ function clearAdminCreds() {
   localStorage.removeItem('films_encrypted_pat');
   admin.encryptedPAT = null;
   admin.ghToken = null;
+  // Une ancienne copie du token chiffré devient illisible pour de bon
+  (async () => effacerCleAppareil())().catch(() => {});
 }
 
 // --------------- CRYPTO HELPERS ---------------
-// Encrypt PAT with user's code via PBKDF2 + AES-GCM. The encrypted blob can
-// safely sit in localStorage — without the code, it's unrecoverable.
-async function deriveKey(password, salt) {
-  const enc = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
-  );
+// Token chiffré (AES-GCM) avec une clé tirée du code. Un code court se devine
+// vite en essayant toutes les possibilités, d'où deux protections :
+// - une clé propre à cet appareil, gardée dans IndexedDB : le navigateur s'en
+//   sert sans jamais la montrer (extractable: false). Le token chiffré recopié
+//   ailleurs ne vaut donc rien, même avec le bon code ;
+// - PBKDF2, un million de tours : chaque essai est lent (0,2 s sur un ordinateur).
+// Formats gardés dans localStorage, le sel (16) et l'iv (12) devant :
+//   « v2k.… » avec la clé de l'appareil ; « v2.… » sans (IndexedDB interdit) ;
+//   sans préfixe : version d'avant le 24/12/2026 (150 000 tours, sans clé), encore
+//   lue, puis remplacée au premier déverrouillage (renforcerChiffrement).
+const TOURS_PBKDF2 = 1000000, TOURS_AVANT = 150000;
+
+function magasinCle(mode, action) {
+  return new Promise((ok, non) => {
+    const demande = indexedDB.open('films', 1);
+    demande.onupgradeneeded = () => demande.result.createObjectStore('cles');
+    demande.onerror = () => non(demande.error);
+    demande.onsuccess = () => {
+      const base = demande.result;
+      const t = base.transaction('cles', mode);
+      const r = action(t.objectStore('cles'));
+      t.oncomplete = () => { base.close(); ok(r.result); };
+      t.onabort = () => { base.close(); non(t.error); };
+    };
+  });
+}
+const lireCleAppareil = () => magasinCle('readonly', m => m.get('token'));
+const effacerCleAppareil = () => magasinCle('readwrite', m => m.delete('token'));
+// La clé déjà là est gardée : deux onglets doivent avoir la même
+async function creerCleAppareil() {
+  const neuve = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  await magasinCle('readwrite', m => {
+    const r = m.get('token');
+    r.onsuccess = () => { if (!r.result) m.put(neuve, 'token'); };
+    return r;
+  });
+  return lireCleAppareil();
+}
+
+async function deriveKey(code, salt, tours, cleAppareil) {
+  let secret = new TextEncoder().encode(code);
+  if (cleAppareil) secret = await crypto.subtle.sign('HMAC', cleAppareil, secret);
+  const keyMaterial = await crypto.subtle.importKey('raw', secret, 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt, iterations: tours, hash: 'SHA-256' },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
     false,
@@ -4016,7 +3926,11 @@ async function encryptWithCode(plaintext, code) {
   const enc = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveKey(code, salt);
+  let cle = null;
+  try { cle = await creerCleAppareil(); } catch { /* IndexedDB interdit : sans clé d'appareil */ }
+  // Demande au navigateur de ne pas effacer cette clé quand le disque est plein
+  if (cle) navigator.storage?.persist?.().catch(() => {});
+  const key = await deriveKey(code, salt, TOURS_PBKDF2, cle);
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
   // Combine salt + iv + ciphertext, base64 encode
   const combined = new Uint8Array(salt.byteLength + iv.byteLength + ct.byteLength);
@@ -4025,19 +3939,36 @@ async function encryptWithCode(plaintext, code) {
   combined.set(new Uint8Array(ct), salt.byteLength + iv.byteLength);
   let bin = '';
   for (let i = 0; i < combined.length; i++) bin += String.fromCharCode(combined[i]);
-  return btoa(bin);
+  return (cle ? 'v2k.' : 'v2.') + btoa(bin);
 }
 
-async function decryptWithCode(encryptedB64, code) {
-  const bin = atob(encryptedB64);
+async function decryptWithCode(stocke, code) {
+  const [, version, b64] = /^(?:(v2k?)\.)?([^]*)$/.exec(stocke);
+  const bin = atob(b64);
   const combined = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) combined[i] = bin.charCodeAt(i);
   const salt = combined.slice(0, 16);
   const iv = combined.slice(16, 28);
   const ct = combined.slice(28);
-  const key = await deriveKey(code, salt);
+  const cle = version === 'v2k' ? await lireCleAppareil() : null;
+  if (version === 'v2k' && !cle) throw new Error('clé appareil absente');
+  const key = await deriveKey(code, salt, version ? TOURS_PBKDF2 : TOURS_AVANT, cle);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
   return new TextDecoder().decode(pt);
+}
+
+// Après un déverrouillage : un token gardé sous une forme plus faible est
+// rechiffré avec le même code. Il n'est remplacé qu'une fois la nouvelle version
+// relue sans erreur, et seulement s'il est toujours là (« tout réinitialiser »,
+// autre onglet) ; au moindre problème, l'ancien reste et marche toujours.
+async function renforcerChiffrement(pat, code) {
+  const ancien = admin.encryptedPAT;
+  if (!ancien || ancien.startsWith('v2k.')) return;
+  try {
+    const nouveau = await encryptWithCode(pat, code);
+    if (await decryptWithCode(nouveau, code) !== pat) return;
+    if (admin.encryptedPAT === ancien && localStorage.getItem('films_encrypted_pat') === ancien) saveEncryptedPAT(nouveau);
+  } catch { /* l'ancien token chiffré reste en place */ }
 }
 
 // ----------------- TMDB --------------------
@@ -4935,12 +4866,16 @@ async function ghPutFile(path, content, sha, message) {
 
 // Suivi des changements pas encore enregistrés : la fusion au conflit 409
 // s'en sert pour distinguer « ajouté/supprimé ici » de « supprimé/ajouté
-// ailleurs ». id -> numéro de la modification ; une fois l'envoi réussi, la
-// marque est oubliée (sinon, dans un onglet resté ouvert, elle ferait gagner
+// ailleurs ». id -> numéro de la modification ; une fois l'envoi réussi (ou
+// échoué : demarquer), la marque est oubliée (sinon, dans un onglet resté ouvert, elle ferait gagner
 // plus tard une version périmée contre une modification faite ailleurs).
 const sessionChanges = { added: new Map(), edited: new Map(), deleted: new Map() };
 let changeSeq = 0;
-function marquer(liste, id) { liste.set(id, ++changeSeq); }
+function marquer(liste, id) { liste.set(id, ++changeSeq); return changeSeq; }
+// Envoi échoué : la modification est défaite ici, sa marque aussi (sauf si le
+// film en a reçu une autre depuis). Gardée, elle ferait gagner plus tard
+// l'ancienne valeur contre une note mise sur un autre appareil.
+function demarquer(liste, id, n) { if (liste.get(id) === n) liste.delete(id); }
 // Oublie les marques déjà envoyées (numéro <= jusqua) ; celles posées pendant
 // l'envoi (numéro plus grand) restent pour le suivant
 function oublierMarques(jusqua) {
@@ -5004,8 +4939,8 @@ function buildFilmsPayload() {
 }
 
 // Save current state.films to GitHub.
-// Les écritures sont sérialisées : deux saves concurrents (enrichissement de
-// masse + édition manuelle) partiraient avec le même SHA → 409 garanti. Le
+// Les écritures sont sérialisées : deux saves concurrents (relecture TMDB +
+// édition manuelle) partiraient avec le même SHA → 409 garanti. Le
 // save suivant lit state.films au moment où il s'exécute, donc il embarque
 // aussi les changements du save qui le précédait dans la file.
 let saveFilmsQueue = Promise.resolve();
@@ -5035,8 +4970,9 @@ async function doSaveFilmsToGithub(message) {
     // Conflit (409) : le fichier a changé depuis notre lecture (autre appareil).
     // Fusionner film par film au lieu d'écraser, puis réessayer une fois.
     if (e.message.includes('409') || e.message.toLowerCase().includes('does not match')) {
+      // filmsSHA ne change qu'une fois ce second envoi réussi : s'il échoue, le
+      // suivant retombe en conflit et refait la fusion, au lieu d'écraser
       const cur = await ghGetFile('films.json');
-      admin.filmsSHA = cur.sha;
       let merged = false;
       try {
         const remoteData = JSON.parse(cur.content);
@@ -5046,7 +4982,7 @@ async function doSaveFilmsToGithub(message) {
         }
       } catch { /* contenu distant illisible → on pousse l'état local tel quel */ }
       const seq = changeSeq;
-      const result = await ghPutFile('films.json', buildFilmsPayload(), admin.filmsSHA, message);
+      const result = await ghPutFile('films.json', buildFilmsPayload(), cur.sha, message);
       admin.filmsSHA = result.content.sha;
       oublierMarques(seq);
       if (merged) {
@@ -5068,6 +5004,7 @@ function messageErreur(e) {
   if (/ 401|bad credentials/i.test(m)) return 'mode édition verrouillé ou token refusé par GitHub';
   if (/ 409|does not match/i.test(m)) return 'le fichier vient encore de changer sur un autre appareil, réessaie';
   if (/quota|setitem/i.test(m)) return 'ce navigateur refuse de garder le code (stockage plein ou interdit)';
+  if (/clé appareil absente/.test(m)) return 'le navigateur a effacé la clé de cet appareil : utilise « code oublié, tout recommencer » et recolle un token';
   if (/atob|correctly encoded/i.test(m)) return 'code enregistré illisible : utilise « code oublié, tout recommencer »';
   return m;
 }
@@ -5234,6 +5171,7 @@ async function unlockAdmin() {
     viderChampsSecrets();
     okBox.textContent = '✓ admin actif';
     okBox.style.display = '';
+    renforcerChiffrement(pat, code); // en arrière-plan
     setTimeout(closeAdminSetup, 800);
     setTimeout(refreshTmdbData, 3000); // données TMDB de plus de 5 mois
   } catch (e) {
@@ -5380,6 +5318,23 @@ function currentYearMonth() {
 
 // Case « vu avant 2022 » : quand cochée, neutralise année + mois (leur valeur
 // est ignorée au save, remplacée par le bucket before-2022)
+// Date de visionnage saisie (case « avant 2022 », année, mois), à l'ajout comme
+// dans la fiche : { date, label }, vides sans date, ou { erreur } à afficher.
+// Rien n'est effacé en silence : un mois sans année est signalé.
+function lireDateVue(avant, champAnnee, champMois) {
+  if (avant && avant.checked) return { date: 'before-2022', label: 'avant 2022' };
+  const y = champAnnee.value.trim(), m = champMois.value;
+  const [annee, mois] = currentYearMonth();
+  // (champ numérique : un texte qui n'est pas un nombre y est rendu vide)
+  if (champAnnee.validity?.badInput || (y && (!/^\d{4}$/.test(y) || +y < 1900 || y > annee))) {
+    return { erreur: `année invalide (4 chiffres, entre 1900 et ${annee})` };
+  }
+  if (!y) return m ? { erreur: 'ajoute l\'année, ou enlève le mois' } : { date: null, label: null };
+  const date = m ? y + '-' + m : y;
+  if (m && date > annee + '-' + mois) return { erreur: `${formatDateLabel(date).toLowerCase()} n'est pas encore arrivé` };
+  return { date, label: formatDateLabel(date) };
+}
+
 function wireBeforeToggle(chk, yearEl, monthEl) {
   if (!chk) return;
   const apply = () => {
@@ -5463,26 +5418,11 @@ async function saveEditedFilm(filmId) {
   const rating = (isVu && ratingBtn) ? parseInt(ratingBtn.dataset.rating, 10) : null;
   const favorite = rating === RATING_FAV;
 
-  let dateVue = null, dateLabel = null;
-  if (isVu) {
-    const beforeChk = document.getElementById('edit-date-before');
-    if (beforeChk && beforeChk.checked) {
-      dateVue = 'before-2022';
-      dateLabel = 'avant 2022';
-    } else {
-      const y = yearSel.value.trim();
-      const m = monthSel.value;
-      const currentYear = new Date().getFullYear();
-      if (y) {
-        if (!/^\d{4}$/.test(y) || parseInt(y, 10) < 1900 || parseInt(y, 10) > currentYear) {
-          errEl.textContent = 'année invalide (4 chiffres, entre 1900 et ' + currentYear + ')';
-          errEl.style.display = '';
-          return;
-        }
-        dateVue = m ? (y + '-' + m) : y;
-        dateLabel = formatDateLabel(dateVue);
-      }
-    }
+  const vue = isVu ? lireDateVue(document.getElementById('edit-date-before'), yearSel, monthSel) : {};
+  if (vue.erreur) {
+    errEl.textContent = vue.erreur;
+    errEl.style.display = '';
+    return;
   }
 
   // Passage en « à voir » : conserver note/date/lieu (plus affichés mais pas
@@ -5493,8 +5433,8 @@ async function saveEditedFilm(filmId) {
     rating,
     favorite,
     lieu: lieuSel.value || null,
-    date_vue: dateVue,
-    date_vue_label: dateLabel,
+    date_vue: vue.date,
+    date_vue_label: vue.label,
   } : {
     ...film.user,
     statut,
@@ -5504,11 +5444,9 @@ async function saveEditedFilm(filmId) {
   saveBtn.disabled = true;
   saveBtn.textContent = 'enregistrement…';
   const prevUser = film.user;
+  const marque = marquer(sessionChanges.edited, filmId); // pour la fusion au conflit 409
   try {
     state.films[filmIndex].user = newUser;
-    // Trace l'édition pour la fusion 409 (on la laisse même si le save échoue :
-    // au pire un film survit à une suppression distante, jamais de perte)
-    marquer(sessionChanges.edited, filmId);
     await saveFilmsToGithub('edit: ' + film.title);
     initFilters();
     applyFilters({ preservePage: true });
@@ -5521,6 +5459,7 @@ async function saveEditedFilm(filmId) {
     // fiche porte encore CETTE modification (une édition suivante a pu la remplacer)
     const cur = state.films.find(f => f.id === filmId);
     if (cur && cur.user === newUser) cur.user = prevUser;
+    demarquer(sessionChanges.edited, filmId, marque);
     errEl.textContent = 'erreur : ' + messageErreur(e);
     errEl.style.display = '';
     saveBtn.disabled = false;
@@ -5654,6 +5593,8 @@ async function confirmRematch(result) {
   const statusEl = document.getElementById('rematch-status');
   statusEl.textContent = 'récupération des détails…';
   let newFilm = null;
+  const marques = []; // [liste, id, numéro], à défaire si l'envoi échoue
+  const marque = (liste, id) => marques.push([liste, id, marquer(liste, id)]);
   try {
     const detail = await tmdbDetails(result.id, result.media_type);
     newFilm = buildFilmFromTmdb(detail, result.media_type, oldFilm.source?.csv_title);
@@ -5664,10 +5605,10 @@ async function confirmRematch(result) {
     // Un rematch peut changer l'id (autre fiche TMDB) : pour la fusion 409,
     // c'est une suppression de l'ancien + un ajout du nouveau
     if (newFilm.id !== oldFilm.id) {
-      marquer(sessionChanges.deleted, oldFilm.id);
-      marquer(sessionChanges.added, newFilm.id);
+      marque(sessionChanges.deleted, oldFilm.id);
+      marque(sessionChanges.added, newFilm.id);
     } else {
-      marquer(sessionChanges.edited, newFilm.id);
+      marque(sessionChanges.edited, newFilm.id);
     }
 
     statusEl.textContent = 'enregistrement…';
@@ -5683,6 +5624,7 @@ async function confirmRematch(result) {
     // Par la fiche elle-même, pas par sa position : une fusion 409 a pu décaler la liste
     const i = newFilm ? state.films.indexOf(newFilm) : -1;
     if (i !== -1) state.films[i] = oldFilm;
+    marques.forEach(m => demarquer(...m));
     statusEl.textContent = 'erreur : ' + messageErreur(e);
   }
 }
@@ -5773,10 +5715,6 @@ function wireEvents() {
     state.recoPool = null; // force rebuild
     fetchAndRenderReco(true);
   });
-
-  // Stats: bulk enrich countries
-  // Stats: bulk enrich gender data
-  document.getElementById('gender-enrich-btn').addEventListener('click', enrichGender);
 
   // Search (local collection)
   let searchTimer;

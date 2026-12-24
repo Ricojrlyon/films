@@ -88,3 +88,26 @@ test('D11 : le ticket de la fiche, une phrase par date et par lieu', () => {
   // Lieu saisi à la main dans films.json : affiché tel quel, sans code
   assert.match(ctx.texteVisionnage({ statut: 'vu', date_vue: '2026', lieu: '<img>' }), /&lt;img&gt;/);
 });
+
+test('D13 : date de visionnage saisie, un mois futur refusé et un mois sans année signalé', () => {
+  const { ctx } = chargerApp();
+  const instant = new Date(2026, 4, 10).getTime(); // 10 mai 2026
+  ctx.Date = class extends Date {
+    constructor(...a) { super(...(a.length ? a : [instant])); }
+    static now() { return instant; }
+  };
+  const lire = (annee, mois, avant = false, badInput = false) => {
+    const r = ctx.lireDateVue({ checked: avant }, { value: annee, validity: { badInput } }, { value: mois });
+    return r.erreur || [r.date, r.label];
+  };
+  assert.deepEqual(lire('2026', '05'), ['2026-05', 'Mai 2026'], 'le mois en cours est accepté');
+  assert.deepEqual(lire('2025', '12'), ['2025-12', 'Décembre 2025']);
+  assert.deepEqual(lire('2024', ''), ['2024', '2024']);
+  assert.deepEqual(lire('', ''), [null, null], 'sans date : permis');
+  assert.deepEqual(lire('', '', true), ['before-2022', 'avant 2022']);
+  assert.match(lire('2026', '06'), /juin 2026 n'est pas encore arrivé/);
+  assert.match(lire('2027', '01'), /année invalide/);
+  assert.match(lire('26', ''), /année invalide/);
+  assert.match(lire('', '03'), /ajoute l'année/);
+  assert.match(lire('', '', false, true), /année invalide/, 'une année illisible ne disparaît pas en silence');
+});
