@@ -1,15 +1,17 @@
 # Menu flottant en bas de l'écran (une icône par page), bandeau au-dessus de la
 # recherche, barres de recherche sans texte (demandés le 2026-12-24)
+import re
 import unittest
 from banc import Banc
 
 PAGES = ['a_voir', 'vu', 'discover', 'explorer', 'reco']
 NOMS = ['à voir', 'vus', 'découvrir', 'explorer', 'reco']
-# Place du menu : écarts avec les bords, plus petit bouton, au-dessus de tout ?
+# Place du menu : écarts avec les bords, hauteur, plus petit bouton, touché sur
+# toute la hauteur du menu et au-dessus de tout ?
 PLACE = '''(() => { const m = document.getElementById("status-tabs").getBoundingClientRect(), b = [...document.querySelectorAll("#status-tabs .tab")].map(t => [t, t.getBoundingClientRect()]);
   return { bas: Math.round(innerHeight - m.bottom), gauche: Math.round(m.left), droite: Math.round(document.documentElement.clientWidth - m.right),
-    haut: Math.min(...b.map(([, r]) => r.height)), large: Math.min(...b.map(([, r]) => r.width)),
-    touche: b.every(([t, r]) => t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) }; })()'''
+    haut: m.height, large: Math.min(...b.map(([, r]) => r.width)),
+    touche: b.every(([t, r]) => [m.top + 2, r.top + r.height / 2, m.bottom - 2].every(y => t.contains(document.elementFromPoint(r.left + r.width / 2, y)))) }; })()'''
 ACTIFS = '[...document.querySelectorAll("#status-tabs .tab.active")].map(t => t.dataset.view)'
 ALLER = 'window.scrollTo({ top: %d, behavior: "instant" });0'
 
@@ -24,7 +26,7 @@ class MenuPetitTelephone(Banc):
         self.assertTrue(8 <= p['bas'] <= 24, (ou, p))
         self.assertLessEqual(abs(p['gauche'] - p['droite']), 1, (ou, p))
         self.assertGreaterEqual(p['gauche'], 0, (ou, p))
-        self.assertGreaterEqual(p['haut'], 48, (ou, p))
+        self.assertTrue(46 <= p['haut'] <= 52, (ou, p))
         self.assertGreaterEqual(p['large'], 48, (ou, p))
         self.assertTrue(p['touche'], (ou, p))
 
@@ -47,6 +49,20 @@ class MenuPetitTelephone(Banc):
         self.page.wait_for_timeout(200)
         self.assertGreater(self.js('scrollY'), 100)
         self.verifier_place('vus, plus bas')
+
+    def test_menu_sans_ombre_et_legerement_transparent(self):
+        self.ouvrir()
+        ombres, fond, icone = self.js('''(() => { const s = q => getComputedStyle(document.querySelector(q));
+          return [["#status-tabs", "#status-tabs .tab.active"].map(q => s(q).boxShadow), s("#status-tabs").backgroundColor, s("#status-tabs .tab:not(.active)").color]; })()''')
+        self.assertEqual(ombres, ['none', 'none'])
+        *fond, opacite = [float(n) for n in re.findall(r'[\d.]+', fond)] + [1.0] * (not fond.startswith('rgba'))
+        self.assertTrue(0.7 <= opacite <= 0.9, opacite)
+        # Icônes lisibles même quand une affiche blanche passe dessous (WCAG : 4,5)
+        def lum(c):
+            return sum(p * (v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4) for p, v in zip((0.2126, 0.7152, 0.0722), c))
+        icone = [float(n) for n in re.findall(r'[\d.]+', icone)][:3]
+        dessous = [opacite * v + (1 - opacite) * 255 for v in fond]
+        self.assertGreaterEqual((lum(icone) + 0.05) / (lum(dessous) + 0.05), 4.5)
 
     def test_bandeau_au_dessus_de_la_recherche(self):
         self.ouvrir()

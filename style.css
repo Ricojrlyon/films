@@ -2630,26 +2630,27 @@ body.vue-stats .rubans-haut { display: none; }
   .nav-btn { padding-left: 8px; padding-right: 8px; }
 }
 /* ---------- Menu flottant : une icône par page (à voir, vus, découvrir,
-   explorer, reco), toujours à portée de pouce ; sous les fiches ouvertes */
+   explorer, reco), toujours à portée de pouce ; sous les fiches ouvertes.
+   Fond de --profond légèrement transparent, sans flou (coûteux au défilement).
+   Un bouton a toute la hauteur du menu, plus que son fond : plus facile à toucher */
 .tabs {
-  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
-  display: flex; justify-content: space-between; gap: 6px; padding: 7px;
-  background: var(--profond); border: 2px solid var(--rule-strong); border-radius: 999px;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 0 0 5px rgba(22, 31, 37, 0.55), 0 14px 34px rgba(0, 0, 0, 0.6);
+  position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
+  display: flex;
+  background: rgba(16, 23, 28, 0.8); border: 1px solid var(--rule-strong); border-radius: 999px;
 }
 .tab {
-  position: relative; display: grid; place-items: center; width: 64px; height: 48px; padding: 0;
-  background: none; border: 0; border-radius: 999px; color: var(--ink-soft); cursor: pointer; transition: color 0.15s;
+  position: relative; display: grid; place-items: center; width: 58px; height: 46px; padding: 0;
+  background: none padding-box; border: 4px solid transparent; border-radius: 999px; color: var(--ink); cursor: pointer; transition: color 0.15s;
 }
-.tab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .tab:not(.active):hover { color: var(--warm); } }
-.tab:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
-.tab.active { background: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.5); transform: rotate(-3deg); }
+.tab:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
+.tab.active { background-color: var(--warm); color: #161f25; transform: rotate(-3deg); }
 /* Sur les stats, aucune page de la collection n'est ouverte */
-body.vue-stats .tab.active { background: none; color: var(--ink-soft); box-shadow: none; transform: none; }
+body.vue-stats .tab.active { background: none; color: var(--ink); transform: none; }
 /* Le nom, au survol ou au clavier */
 .tab-nom {
-  position: absolute; left: 50%; bottom: calc(100% + 14px); padding: 5px 10px 6px; border-radius: 6px; pointer-events: none;
+  position: absolute; left: 50%; bottom: calc(100% + 12px); padding: 5px 10px 6px; border-radius: 6px; pointer-events: none;
   background: var(--cyan); color: #10171c; box-shadow: 2px 3px 0 var(--profond); white-space: nowrap;
   font: 700 11px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.12em;
   transform: translateX(-50%) rotate(-2deg); opacity: 0; transition: opacity 0.12s;
@@ -2658,13 +2659,13 @@ body.vue-stats .tab.active { background: none; color: var(--ink-soft); box-shado
 @media (hover: hover) { .tab:hover .tab-nom { opacity: 1; } }
 /* Rien ne reste caché dessous : ni le pied de page, ni un message, ni
    l'élément choisi au clavier */
-html { scroll-padding-bottom: 96px; }
-.app { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
-.toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+html { scroll-padding-bottom: 76px; }
+.app { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
-  .tabs { width: min(400px, calc(100vw - 28px)); }
+  .tabs { width: min(320px, calc(100vw - 40px)); }
   .tab { flex: 1 1 0; width: auto; min-width: 48px; }
-  .tmdb-maj { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .tmdb-maj { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 
 .search-input {
