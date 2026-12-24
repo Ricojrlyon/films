@@ -38,7 +38,7 @@ test('B5 : avant l\'arrivée de films.json, la collection n\'est pas redessinée
   ctx.renderGrid = () => { dessins++; };
   app.state.films = [];
   app.state.view = 'a_voir';
-  ctx.repeindreVueCourante(); // une pastille (Lyon, Canal+, au ciné) arrive avant films.json
+  ctx.repeindreVueCourante(); // la pastille « à lyon » arrive avant films.json
   assert.equal(dessins, 0, '« aucun film ne correspond » affiché, ou message d\'erreur effacé');
   app.state.films = [{ id: 'movie-1', user: { statut: 'a_voir' } }];
   ctx.repeindreVueCourante();

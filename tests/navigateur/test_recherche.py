@@ -54,15 +54,23 @@ class Recherche(Banc):
         self.assertEqual(self.titres(), ['À l’affiche 7'])
         self.assertEqual(self.recherches_tmdb(), [])
 
-    def test_decouvrir_canal_ne_garde_que_l_abonnement(self):
+    def test_plus_rien_de_canal_plus(self):
+        # Retiré le 2026-12-24 (demande du propriétaire) : robot, étiquette sur
+        # les affiches, catégorie de Découvrir, compteurs du haut de page
+        demandes = []
+        self.page.on('request', lambda r: 'canal' in r.url.lower() and demandes.append(r.url))
+        self.ctx.add_init_script('localStorage.setItem("films_canal_fr", JSON.stringify({ ts: Date.now(), fournisseurs: "381|350", ids: ["movie-1"] }))')
         self.ouvrir()
-        self.page.evaluate('async () => { await canalPret; canalSet = new Set(["movie-5002", "movie-5004"]); }')
-        self.decouvrir()
-        self.page.click('.explorer-cat[data-cat="canal"]')
-        self.page.wait_for_timeout(500)
-        self.page.fill('#discover-search', 'dune')
-        self.attendre(lambda: self.titres() == ['dune 2', 'dune 4'])
-        self.assertEqual(self.titres(), ['dune 2', 'dune 4'], 'résultats hors de l\'abonnement')
+        reste = lambda: self.js('(document.documentElement.outerHTML.match(/.{0,40}(canal ?\\+|canal-badge|data-cat="canal").{0,20}/gi) || []).slice(0, 3)')
+        for v in ('a_voir', 'vu', 'discover', 'explorer', 'reco'):
+            self.page.click('.tab[data-view="%s"]' % v)
+            self.assertTrue(self.attendre(lambda: self.js('state.view') == v), v)
+            self.page.wait_for_timeout(400)
+            self.assertEqual(reste(), [], v)
+        self.assertEqual(self.js('[...document.querySelectorAll("#discover-categories .explorer-cat")].map(b => b.textContent)'),
+                         ['à lyon', 'au cinéma', 'tendances', 'prochainement'])
+        self.assertEqual(demandes, [])
+        self.assertIsNone(self.js('localStorage.getItem("films_canal_fr")'), 'ancienne liste gardée dans le navigateur')
 
     def test_explorer_entre_decouvrir_et_reco_cherche_partout(self):
         self.ouvrir()

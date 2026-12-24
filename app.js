@@ -3,7 +3,7 @@
 
 // Tri par défaut des catégories de Découvrir qui ont le leur (voir
 // discoverSortDefaut ; les autres partent de la popularité)
-const DISCOVER_TRI_DEFAUT = { canal: 'primary_release_date.desc', upcoming: 'release_date.asc', lyon: 'gouts' };
+const DISCOVER_TRI_DEFAUT = { upcoming: 'release_date.asc', lyon: 'gouts' };
 // Mois et lieux de visionnage, partagés par les formulaires, les stats et la Reco
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const LIEUX = ['Cinéma', 'Stremio', 'Disque dur', 'Autre'];
@@ -58,7 +58,7 @@ const state = {
   discoverCategory: 'lyon',   // catégorie ouverte en arrivant sur Découvrir
   discoverLimits: {},   // clé de liste -> nombre de films demandés (« charger plus »)
   discoverFilters: { genre: '', country: '', decade: '', sort: 'popularity.desc', hideCollection: false },
-  // « canal+ », « prochainement » et « à lyon » ont chacun leur tri (voir discoverSortDefaut)
+  // « prochainement » et « à lyon » ont chacun leur tri (voir discoverSortDefaut)
   discoverSortsPropres: { ...DISCOVER_TRI_DEFAUT }, // le tri choisi par catégorie, au départ celui par défaut
   discoverCache: {},       // { 'catégorie|genre|pays': [items] } — session cache
   discoverSearchTimer: null,
@@ -543,14 +543,6 @@ function buildCard(f) {
   // 2026-11-17 à la demande du propriétaire)
   const passeALyon = f.user?.statut === 'a_voir' && aLyon(f.id);
 
-  // « canal+ » : disponible avec l'abonnement Canal+ (Apple TV compris, pas OCS)
-  if (canalSet.has(f.id)) {
-    const c = document.createElement('div');
-    c.className = 'canal-badge';
-    c.textContent = 'canal+';
-    poster.appendChild(c);
-  }
-
   if (passeALyon) poster.appendChild(etiquetteLyon());
 
   // meta (title + year)
@@ -632,18 +624,17 @@ function setView(view) {
 // ============================================================
 // Catégories sans fenêtre de dates imposée : la décennie s'y applique
 // (« au cinéma » et « prochainement » ont la leur)
-const discoverAvecPeriode = category => category === 'trending' || category === 'canal' || category === 'explorer';
+const discoverAvecPeriode = category => category === 'trending' || category === 'explorer';
 
-// Tri par défaut : « canal+ » montre d'abord les sorties récentes (les films
-// récents arrivent sur Canal+ environ 6 mois après la salle), « prochainement »
-// les sorties en salle en France les plus proches (cette semaine, puis la
-// suivante…), « à lyon » les films selon les goûts du propriétaire (voir
-// classerSelonGouts), « au cinéma » et « tendances » la popularité. Le tri
-// choisi sur « canal+ », « prochainement » ou « à lyon » leur reste propre.
+// Tri par défaut : « prochainement » montre d'abord les sorties en salle en
+// France les plus proches (cette semaine, puis la suivante…), « à lyon » les
+// films selon les goûts du propriétaire (voir classerSelonGouts), « au cinéma »
+// et « tendances » la popularité. Le tri choisi sur « prochainement » ou
+// « à lyon » leur reste propre.
 const discoverSortDefaut = category => DISCOVER_TRI_DEFAUT[category] || 'popularity.desc';
 
 // Filtres effectifs pour une catégorie : la décennie ne s'applique que sur
-// « tendances » et « canal+ »
+// « tendances »
 function discoverEffectiveFilters(category) {
   const f = state.discoverFilters;
   return {
@@ -681,7 +672,7 @@ async function initDiscoverFilterOptions() {
         csel.appendChild(o);
       });
     }
-    // Décennies (pertinentes sur « tendances », « canal+ » et Explorer)
+    // Décennies (pertinentes sur « tendances » et Explorer)
     for (const dsel of [document.getElementById('discover-decade'), document.getElementById('explorer-decade')]) {
       for (let d = 2020; d >= 1950; d -= 10) {
         const o = document.createElement('option');
@@ -734,7 +725,7 @@ function majEnteteDiscover(category) {
   state.discoverCategory = category;
   // Update active pill
   document.querySelectorAll('#discover-categories .explorer-cat').forEach(p => p.classList.toggle('active', p.dataset.cat === category));
-  // La décennie n'a de sens que sur « tendances » et « canal+ »
+  // La décennie n'a de sens que sur « tendances »
   const decadeSel = document.getElementById('discover-decade');
   if (decadeSel) decadeSel.disabled = !discoverAvecPeriode(category);
   // Marquage visuel des filtres actifs
@@ -792,11 +783,11 @@ async function fetchAndRenderDiscover(category) {
   }
 }
 
-// « charger plus de films » (« canal+ », « prochainement ») : la même liste, 40
+// « charger plus de films » (« prochainement », « à lyon ») : la même liste, 40
 // films plus loin. Elle est relue en entier avec plus de pages TMDB : le
 // rééquilibrage choisit les mêmes films pour les premières places, les
 // suivants s'ajoutent dessous (la page ne bouge pas).
-const DISCOVER_PLUS = ['canal', 'upcoming', 'lyon'];
+const DISCOVER_PLUS = ['upcoming', 'lyon'];
 let discoverPlusEnCours = false;
 async function loadMoreDiscover() {
   if (discoverPlusEnCours) return;
@@ -808,11 +799,7 @@ async function loadMoreDiscover() {
   btn.disabled = true;
   btn.textContent = 'chargement…';
   try {
-    // Liste déjà lue en entier (« canal+ » par date) : la suite, sans relire TMDB
-    const precedent = state.discoverCache[cacheKey];
-    const results = precedent && precedent.tout
-      ? Object.assign(precedent.tout.slice(0, limite), { encore: precedent.tout.length > limite, tout: precedent.tout })
-      : await tmdbBrowse(category, discoverEffectiveFilters(category), limite);
+    const results = await tmdbBrowse(category, discoverEffectiveFilters(category), limite);
     state.discoverLimits[cacheKey] = limite;
     state.discoverCache[cacheKey] = results;
     // Autre vue, autre catégorie ou recherche en cours : la liste attendra
@@ -840,16 +827,10 @@ function titreCorrespond(it, query) {
 // la catégorie affichée seulement, avec ses filtres. La recherche dans tout
 // TMDB est dans l'onglet « explorer ».
 // - « à lyon » : tout le programme de la semaine, pas seulement les films affichés ;
-// - « canal+ » : la recherche TMDB, gardée si le film ou la série est dans
-//   l'abonnement (la même liste que la pastille « canal+ ») ;
 // - « au cinéma », « tendances », « prochainement » : la liste lue (et ce que
 //   « charger plus » y a ajouté).
 async function rechercherDansCategorie(category, query) {
   if (category === 'lyon') return tmdbBrowse('lyon', { ...discoverEffectiveFilters('lyon'), q: query }, Infinity);
-  if (category === 'canal') {
-    if (canalPret) await canalPret;
-    return (await tmdbSearch(query)).filter(it => canalSet.has((it.media_type || 'movie') + '-' + it.id));
-  }
   return (await lireCategorie(category)).filter(it => titreCorrespond(it, query));
 }
 
@@ -1041,10 +1022,8 @@ function renderTmdbGrid(items) {
   }
   emptyEl.style.display = 'none';
   countEl.textContent = shown.length;
-  const listeCanal = state.view === 'discover' && state.discoverCategory === 'canal'
-    && items === state.discoverCache[discoverCacheKey('canal')];
   for (const item of shown) {
-    grid.appendChild(buildTmdbCard(item, listeCanal));
+    grid.appendChild(buildTmdbCard(item));
   }
   fillCardMeta();
 }
@@ -1476,8 +1455,7 @@ async function fillCardMeta() {
   if (datesChanged) persistReleaseFr();
 }
 
-// sansCanal : la liste « canal+ » elle-même (tous ses films y sont)
-function buildTmdbCard(item, sansCanal) {
+function buildTmdbCard(item) {
   const card = document.createElement('div');
   card.className = 'card tmdb-card';
   card.tabIndex = 0;
@@ -1515,13 +1493,6 @@ function buildTmdbCard(item, sansCanal) {
   card.appendChild(meta);
   // réalisateur : rempli tout de suite si connu (collection/cache), sinon lazy
   // date : sortie française, résolue à la demande (fillCardMeta)
-  // « canal+ » : disponible avec l'abonnement Canal+
-  if (!sansCanal && canalSet.has(id)) {
-    const c = document.createElement('div');
-    c.className = 'canal-badge';
-    c.textContent = 'canal+';
-    poster.appendChild(c);
-  }
   card.dataset.filmId = id;
   card.dataset.release = release;
   card.dataset.tmdbId = item.id;
@@ -1741,10 +1712,10 @@ function purgeTmdbMemories() {
       const gardes = loadRecoProfiles();
       if (gardes.size < Object.keys(brut).length) saveRecoProfiles(gardes);
     }
-    // Liste des films « au ciné » (pastille retirée le 2026-11-17) : plus lue, effacée
+    // Listes des pastilles « au ciné » (retirée le 2026-11-17) et « canal+ »
+    // (retirée le 2026-12-24) : plus lues, effacées
     localStorage.removeItem('films_nowplaying_fr');
-    const canal = JSON.parse(localStorage.getItem('films_canal_fr') || 'null');
-    if (canal && !(Date.now() - canal.ts < TMDB_CACHE_MAX)) localStorage.removeItem('films_canal_fr');
+    localStorage.removeItem('films_canal_fr');
   } catch {}
 }
 // pourCarte : le film sera sans doute affiché, sa sortie française vient avec
@@ -4038,79 +4009,6 @@ const TMDB_BASE = 'https://api.themoviedb.org/3';
 const TMDB_IMG = 'https://image.tmdb.org/t/p';
 function tmdbImgUrl(path, size = 'w342') { return path ? TMDB_IMG + '/' + size + path : null; }
 
-// ---- « canal+ » : tout ce que l'abonnement Canal+ permet de voir en France ----
-// Le catalogue complet, films et séries (TMDB /discover avec les offres
-// JustWatch, en streaming par abonnement ; Canal VOD, location et achat, n'en
-// fait pas partie), relu une fois par jour (clé films_canal_fr,
-// { ts, fournisseurs, ids }). Apple TV, compris dans l'abonnement Canal+ du
-// propriétaire, en fait partie (ABONNEMENT_CANAL) ; OCS en a fait partie du
-// 2026-11-12 au 2026-11-13, puis en a été retiré à la demande du propriétaire
-// (il garde la pastille pour Canal+ et Apple TV seulement). Il alimente la
-// pastille « canal+ » de toutes les cartes (sauf la liste « canal+ » de
-// Découvrir, qui reste Canal+ seul). Comparé le 2026-10-26, film par film,
-// aux offres de 99 films de la collection : aucun désaccord.
-// Fournisseurs TMDB en France : 381 Canal+, 350 Apple TV (685 « Cine+ OCS »,
-// le catalogue OCS, n'en fait plus partie). Le robot du matin écrit
-// canal_plus.json avec la même valeur ; une liste écrite avec une autre
-// (l'ancienne, avec OCS) est ignorée et relue chez TMDB en attendant.
-const ABONNEMENT_CANAL = '381|350';   // « | » : l'un ou l'autre
-const CANAL_FICHIER_AGE_MAX = 3 * 24 * 3600 * 1000; // au-delà, la liste du robot est jugée périmée
-let canalSet = new Set();
-let canalPret = null; // lecture en cours ou faite (la recherche de « canal+ » l'attend)
-async function fetchCanalCatalogue() {
-  const ids = [];
-  for (const type of ['movie', 'tv']) {
-    const base = `${TMDB_BASE}/discover/${type}?api_key=${encodeURIComponent(admin.tmdbKey)}&watch_region=FR`
-      + `&with_watch_providers=${encodeURIComponent(ABONNEMENT_CANAL)}&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false`;
-    const p1 = await tmdbJson(base + '&page=1');
-    if (!p1) throw new Error('canal+ ' + type);
-    const n = Math.min(p1.total_pages || 1, 200);
-    const suite = await mapWithConcurrency(Array.from({ length: n - 1 }, (_, i) => i + 2), 6,
-      page => tmdbJson(base + '&page=' + page));
-    // Une page manquante fausserait la liste : on la garde pour la visite, sans l'enregistrer
-    if (suite.some(d => !d)) ids.incomplet = true;
-    for (const d of [p1, ...suite]) for (const it of ((d && d.results) || [])) ids.push(type + '-' + it.id);
-  }
-  const out = [...new Set(ids)];
-  out.incomplet = !!ids.incomplet;
-  return out;
-}
-async function ensureCanalFR() {
-  // 1. La liste du robot du matin (canal_plus.json, même catalogue, écrite une
-  //    fois par jour pour tous les appareils), relue au plus une fois par heure
-  try {
-    const r = await fetch('canal_plus.json?h=' + Math.floor(Date.now() / 3600000));
-    if (r.ok) {
-      const d = await r.json();
-      if (d && d.fournisseurs === ABONNEMENT_CANAL && Array.isArray(d.ids) && d.complet
-          && Date.now() - Date.parse(d.genere) < CANAL_FICHIER_AGE_MAX) {
-        canalSet = new Set(d.ids);
-        return;
-      }
-    } else {
-      r.body?.cancel(); // fichier absent (404) : réponse refermée, rien ne reste ouvert
-    }
-  } catch { /* fichier absent ou illisible : repli ci-dessous */ }
-  // 2. Repli (robot arrêté, fichier trop vieux) : lecture directe chez TMDB, gardée 24 h
-  const KEY = 'films_canal_fr';
-  try {
-    const cached = JSON.parse(localStorage.getItem(KEY) || 'null');
-    // Une liste lue avec d'autres fournisseurs (l'ancienne, avec OCS) est relue
-    if (cached && Array.isArray(cached.ids) && cached.fournisseurs === ABONNEMENT_CANAL
-        && (Date.now() - cached.ts) < JOUR_MS) {
-      canalSet = new Set(cached.ids);
-      return;
-    }
-  } catch {}
-  try {
-    const ids = await fetchCanalCatalogue();
-    canalSet = new Set(ids);
-    if (!ids.incomplet) {
-      try { localStorage.setItem(KEY, JSON.stringify({ ts: Date.now(), fournisseurs: ABONNEMENT_CANAL, ids })); } catch {}
-    }
-  } catch { /* réseau/tmdb : pas de pastille, sans bloquer le site */ }
-}
-
 /** Réécrit la taille d'une URL d'affiche TMDB déjà stockée
  *  (…/t/p/w500/x.jpg → …/t/p/w342/x.jpg). URL non-TMDB : inchangée.
  *  Les fiches stockent du w500 (bon pour le modal) mais les cartes de
@@ -4213,12 +4111,6 @@ async function tmdbDetails(id, type, offres) { // offres : « où le voir » aus
 // /discover cherche dans tout le catalogue. La sémantique des catégories est
 // conservée par fenêtre de dates (en salles ≈ 6 dernières semaines,
 // prochainement = sorties futures, tendances = populaires tous horizons).
-// « canal+ » passe toujours par /discover : les films que l'abonnement
-// Canal+ permet de voir en France (offres JustWatch relayées par TMDB :
-// fournisseur 381, en streaming par abonnement seulement ; Canal VOD, pour
-// la location et l'achat, n'en fait pas partie), tous horizons comme
-// « tendances ».
-const CANAL_PLUS = 381;
 // count : nombre de films voulus (40, puis 80, 120… avec « charger plus »)
 async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress) {
   filters = filters || {};
@@ -4227,7 +4119,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
     || (filters.sort && filters.sort !== 'popularity.desc'));
   const params = `api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&region=FR`;
   let baseUrl;
-  if (hasFilters || category === 'canal' || category === 'explorer') {
+  if (hasFilters || category === 'explorer') {
     const sort = filters.sort || 'popularity.desc';
     let extra = '&sort_by=' + encodeURIComponent(sort) + '&include_adult=false';
     if (filters.genre) extra += '&with_genres=' + encodeURIComponent(filters.genre);
@@ -4261,9 +4153,6 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
     }
     if (gte) extra += `&primary_release_date.gte=${gte}`;
     if (lte) extra += `&primary_release_date.lte=${lte}`;
-    if (category === 'canal') {
-      extra += `&watch_region=FR&with_watch_providers=${CANAL_PLUS}&with_watch_monetization_types=flatrate`;
-    }
     baseUrl = `${TMDB_BASE}/discover/movie?${params}${extra}`;
   } else {
     const endpoints = {
@@ -4278,18 +4167,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
   // américains bien après les 40 premiers. Sinon 2 pages suffisent.
   const rebalance = !filters.country && (filters.sort || 'popularity.desc') === 'popularity.desc';
   const lots = Math.ceil(count / DISCOVER_COUNT);
-  // « canal+ » par sorties récentes : TMDB trie sur la date de sortie
-  // mondiale (et même release_date.desc suit la première date en France,
-  // festival compris : Cannes), alors que la carte montre la sortie française
-  // en salles. Un film de festival sorti en France des mois plus tard était
-  // donc sur des pages lointaines, et « charger plus » le plaçait au-dessus
-  // des films déjà affichés (constaté le 2026-11-14 : Icefall, Rue Málaga,
-  // Nuremberg). Le catalogue est lu en entier (environ 400 films, 21 pages
-  // au 2026-11-14 ; CANAL_DATE_PAGES au plus) et trié ici ; « charger plus »
-  // en montre la suite sans relire TMDB (out.tout).
-  const toutLire = category === 'canal' && filters.sort === 'primary_release_date.desc';
-  const pageCount = toutLire ? CANAL_DATE_PAGES
-    : lots * (rebalance ? (category === 'canal' ? DISCOVER_CANAL_PAGES : DISCOVER_REBALANCE_PAGES) : 2);
+  const pageCount = lots * (rebalance ? DISCOVER_REBALANCE_PAGES : 2);
   // La page 1 est indispensable (réseau coupé : erreur affichée) ; une autre
   // page qui échoue est simplement ignorée
   // Erreur HTTP (TMDB en panne, 429) : une erreur, pas une liste vide (qui
@@ -4304,7 +4182,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
   const nouveau = it => category !== 'upcoming' || !it.release_date || it.release_date >= ilYaUnAn;
   const page = n => tmdbFetch(baseUrl + '&page=' + n).then(r => r.ok ? r.json() : { results: [] }).catch(() => ({ results: [] }));
   let p1, others;
-  if (lots === 1 && !toutLire) {
+  if (lots === 1) {
     // Première liste : toutes les pages d'un coup
     // (pas plus de 6 pages à la fois : la page 1 en tête, les autres derrière)
     [p1, ...others] = await mapWithConcurrency(Array.from({ length: pageCount }, (_, i) => i + 1), 6, n => (n === 1 ? page1() : page(n)));
@@ -4346,8 +4224,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
     else if (sort === 'primary_release_date.desc') list.sort((a, b) => (b.release_date || '').localeCompare(a.release_date || ''));
   }
   const out = list.slice(0, count);
-  out.encore = (encore && !toutLire) || list.length > count;
-  if (toutLire) out.tout = list;
+  out.encore = encore || list.length > count;
   return out;
 }
 
@@ -4361,11 +4238,6 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
 // Le pays vient du profil de film de la reco, dont il partage le cache.
 const DISCOVER_COUNT = 40;
 const DISCOVER_REBALANCE_PAGES = 5;
-// « canal+ » : catalogue très américain, il faut lire plus loin pour remplir
-// les 40 places (mesuré le 2026-10-26 : 14 films avec 5 pages, 40 avec 10,
-// environ 4 s à la première visite, le temps de connaître les pays)
-const DISCOVER_CANAL_PAGES = 10;
-const CANAL_DATE_PAGES = 30; // « canal+ » par date : tout le catalogue (voir tmdbBrowse), 600 films au plus
 const DISCOVER_MAX_US_SHARE = 1 / 3;
 const DISCOVER_NO_BOOST = ['IN'];   // films indiens (sorties pour la diaspora)
 async function capUSShare(list, count) {
@@ -6171,7 +6043,6 @@ const BANDEAU_CATEGORIES = {
   now_playing: ['au ciné', 'en salles en France'],
   trending: ['tendances', 'cette semaine'],
   upcoming: ['bientôt', 'prochaines sorties'],
-  canal: ['canal+', 'dans ton abonnement'],
 };
 // « 5 de tes à voir passent à lyon », « 1 … passe », « aucun … »
 const phraseLyon = n => n === 0 ? 'aucun de tes à voir à lyon' : `${n} de tes à voir passe${n > 1 ? 'nt' : ''} à lyon`;
@@ -6180,7 +6051,7 @@ const phraseLyon = n => n === 0 ? 'aucun de tes à voir à lyon' : `${n} de tes 
 // Sans effet de bord (testé sans navigateur). ctx : categorie, salles
 // (nombre de salles suivies), tri (libellé), recherche, cartes (affiches
 // affichées), dejaLa (dont déjà dans la collection), baseReco (films aimés
-// pris pour la Reco), maintenant (Date), aLyon(id), canal (Set d'ids)
+// pris pour la Reco), maintenant (Date), aLyon(id)
 function donneesBandeau(vue, films, ctx) {
   const vus = films.filter(f => f.user?.statut === 'vu');
   const avoir = films.filter(f => f.user?.statut === 'a_voir');
@@ -6190,10 +6061,10 @@ function donneesBandeau(vue, films, ctx) {
   const nb = n => n.toLocaleString('fr-FR');
   if (vue === 'a_voir') {
     const lyonN = avoir.filter(f => ctx.aLyon(f.id)).length;
-    const canalN = avoir.filter(f => ctx.canal.has(f.id)).length;
+    const heures = nb(Math.round(avoir.reduce((s, f) => s + (f.runtime || 0), 0) / 60));
     return { ch: '02', couleur: 'var(--cyan)', teinte: 150, graine: 3, gros: String(avoir.length), mot: false,
       sous: 'à voir · dans l’ordre où tu les as ajoutés', n: String(lyonN), l: 'à lyon',
-      anneau: anneau(`★ ${phraseLyon(lyonN)} ★ ${canalN} sur canal+`), e1: 'canal+', e2: String(canalN) };
+      anneau: anneau(`★ ${phraseLyon(lyonN)} ★ ${heures} heures à voir`), e1: heures, e2: 'heures' };
   }
   if (vue === 'vu') {
     const coeurs = vus.filter(f => f.user.favorite).length;
@@ -6225,13 +6096,13 @@ function donneesBandeau(vue, films, ctx) {
 }
 
 // Rubans sous le haut de page : tes chiffres, puis tes derniers films vus
-function textesRubans(films, aLyonFn, canal) {
+function textesRubans(films, aLyonFn) {
   const vus = films.filter(f => f.user?.statut === 'vu');
   const avoir = films.filter(f => f.user?.statut === 'a_voir');
   const heures = Math.round(vus.reduce((s, f) => s + (f.runtime || 0), 0) / 60);
   const morceaux = [`${vus.length.toLocaleString('fr-FR')} films vus`, `${heures.toLocaleString('fr-FR')} heures`,
     `${avoir.length} à voir`, `${vus.filter(f => f.user.favorite).length} coups de cœur`,
-    phraseLyon(avoir.filter(f => aLyonFn(f.id)).length), `${avoir.filter(f => canal.has(f.id)).length} sur canal+`];
+    phraseLyon(avoir.filter(f => aLyonFn(f.id)).length)];
   // Une même année : les films datés au mois d'abord, puis ceux datés de
   // l'année seule (mois inconnu) ; à date égale, l'ordre d'ajout (le
   // tableau commence par le plus récent ajout)
@@ -6245,7 +6116,7 @@ function majHabillage() {
   const grid = document.getElementById('grid');
   const ecrire = (id, txt) => { const e = document.getElementById(id); if (e.textContent !== txt) e.textContent = txt; };
   if (state.films.length) {
-    const [chiffres, derniers] = textesRubans(state.films, aLyon, canalSet);
+    const [chiffres, derniers] = textesRubans(state.films, aLyon);
     ecrire('ruban-chiffres', chiffres);
     ecrire('ruban-derniers', derniers);
   }
@@ -6258,7 +6129,7 @@ function majHabillage() {
     cartes: grid.querySelectorAll('.card').length,
     dejaLa: grid.querySelectorAll('.card.in-collection').length,
     baseReco: vue === 'reco' ? pickRecoSources().sources.length : 0,
-    maintenant: new Date(), aLyon, canal: canalSet,
+    maintenant: new Date(), aLyon,
   });
   // Visible dès le départ (index.html), vide tant que films.json n'est pas
   // arrivé : sa place est réservée, la page ne saute pas au chargement
@@ -6767,11 +6638,8 @@ suivreEtats();
 navInit();
 purgeTmdbMemories();
 loadFilms();
-// Programme de Lyon, catalogue Canal+ :
-// une fois arrivés, repeindre les pastilles de la vue courante
+// Programme de Lyon : une fois arrivé, repeindre les pastilles de la vue courante
 chargerLyon().then(() => { if (lyon) repeindreVueCourante(); });
-canalPret = ensureCanalFR();
-canalPret.then(() => { if (canalSet.size) repeindreVueCourante(); });
 
 // Admin no longer auto-activates: user enters their code each session via the lock button.
 // If localStorage has an encrypted PAT, the lock click will show the "unlock with code" view.

@@ -41,7 +41,7 @@ export function chargerApp(chemin = CHEMIN) {
   vm.createContext(ctx);
   // Les let/const du haut du fichier ne deviennent pas des propriétés de
   // l'espace global : on les expose à la fin du script, par des accesseurs
-  // (une variable réaffectée par le code, comme canalSet, est lue à jour)
+  // (une variable réaffectée par le code, comme lyon, est lue à jour)
   const noms = [...code.matchAll(/^(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map(m => m[1]);
   vm.runInContext(code + '\n;globalThis.__app = {' + [...new Set(noms)].map(n => `get ${n}() { return ${n}; }`).join(',') + '};',
     ctx, { filename: 'app.js' });

@@ -13,7 +13,7 @@ on:
   # Un passage chaque jour, voulu vers 7 h à Paris (choix du propriétaire,
   # 2026-11-17). GitHub lance les passages programmés de ce dépôt avec 6 h à
   # 8 h 40 de retard (mesuré du 28/10 au 16/11 : 3 h 30 UTC parti entre
-  # 10 h 40 et 12 h UTC ; 6 h UTC, robot Canal+, entre 12 h et 14 h 40 UTC).
+  # 10 h 40 et 12 h UTC ; 6 h UTC entre 12 h et 14 h 40 UTC).
   # Il est donc programmé la veille à 22 h 30 UTC, pour partir vers 4 h 30 à
   # 7 h 10 UTC, soit 5 h 30 à 8 h 10 à Paris l'hiver (une heure de plus
   # l'été). S'il partait un jour à l'heure, ce serait la veille au soir :

@@ -7,7 +7,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Collection** : pages « à voir » (ordre d'ajout) et « vus » (date de visionnage), recherche, filtres (genre, lieu, décennie, année et mois vus, pays du film, pays du réal, réalisé par une femme ou un homme, premier rôle, notes), tris.
 - **Fiche** : affiche, synopsis, casting cliquable, ta note face à la moyenne TMDB, bande-annonce, « où le voir » (salles de Lyon, plateformes en France via JustWatch).
 - **Filmographie** : un clic sur un nom ouvre ses films, « vu X sur Y ».
-- **Découvrir** : à lyon, au cinéma, tendances, prochainement, canal+ ; la recherche cherche dans la catégorie affichée ; au plus un film américain sur trois en tri par popularité.
+- **Découvrir** : à lyon, au cinéma, tendances, prochainement ; la recherche cherche dans la catégorie affichée ; au plus un film américain sur trois en tri par popularité.
 - **Explorer** : recherche dans tout TMDB (films, séries, personnes), mêmes filtres que Découvrir.
 - **Reco** : 24 films proches de tes films aimés récents, renouvelés chaque mois, la moitié réalisés par des femmes quand c'est possible.
 - **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays (une coproduction compte pour chacun), tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
@@ -22,17 +22,17 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 |---|---|
 | `index.html`, `style.css`, `app.js` | Le site |
 | `films.json` | La base de données vivante |
-| `cinemas_lyon.json`, `canal_plus.json` | Écrits chaque jour par les robots |
+| `cinemas_lyon.json` | Écrit chaque jour par le robot |
 | `fonts/` | Les 4 polices (licence OFL), `polices.css` |
 | `manifest.webmanifest`, `icone-*.png`, `apple-touch-icon.png`, `apercu.png`, `tmdb.svg` | Application, aperçu de partage, logo TMDB |
-| `.github/workflows/`, `.github/scripts/` | Robots (Canal+, cinémas de Lyon) et lancement des tests |
+| `.github/workflows/`, `.github/scripts/` | Robot des cinémas de Lyon et lancement des tests |
 | `tests/` | Tests, à côté du site (le site n'en dépend pas) |
 
 ## Règles à respecter
 
 - **Pousser ensemble** les fichiers modifiés, en un seul envoi.
 - **Numéros de version** : à chaque changement de `style.css` ou `app.js`, augmenter `?v=…` dans `index.html` et pousser `index.html` avec. Pour une nouvelle icône ou un nouvel aperçu, augmenter aussi le `?v=` des images (`index.html` et `manifest.webmanifest`).
-- **Ne jamais pousser** une copie locale de `films.json`, `cinemas_lyon.json` ou `canal_plus.json` : ce sont les données vivantes du dépôt.
+- **Ne jamais pousser** une copie locale de `films.json` ou `cinemas_lyon.json` : ce sont les données vivantes du dépôt.
 - **Sécurité (CSP d'`index.html`)** : seul `app.js` exécute du code (pas de `<script>` ni d'`onclick` dans la page), styles seulement dans `style.css` (les attributs `style=` sont permis). Toute nouvelle ressource externe doit être ajoutée à la CSP.
 - Tout texte venant de TMDB ou de `films.json` passe par `escapeHtml`, toute adresse par `safeUrl`.
 - Mettre ce README à jour à chaque changement, en restant court.
@@ -50,7 +50,6 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 
 ## Robots
 
-- **Canal+** (`canal-plus.yml`, chaque jour) : un ticket GitHub (envoyé par mail) quand un film « à voir » arrive sur Canal+ ; écrit `canal_plus.json` (Canal+ et Apple TV, fournisseurs `381|350`, la même valeur qu'`ABONNEMENT_CANAL` d'`app.js`) pour les pastilles ; ferme un éventuel ancien ticket « données TMDB à relire ».
 - **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour partir vers 7 h à Paris, GitHub ayant 6 à 8 h de retard ; second passage le mardi soir, quand les salles ont publié la nouvelle semaine) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
 - **Tests** (`tests.yml`) : à chaque envoi qui touche au code.
 - Lancer un robot à la main : onglet Actions, choisir le robot, Run workflow. GitHub suspend les robots d'un dépôt inactif 60 jours.

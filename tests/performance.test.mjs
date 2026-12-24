@@ -19,36 +19,6 @@ test('P1 : stats, textes des films vus normalisés une seule fois', () => {
   assert.equal(ctx.countVusMatching('search', 'Réal 99'), 1); // même résultat qu'avant
 });
 
-test('P2 : pastilles canal+ lues dans la liste du robot, sans appel TMDB', async () => {
-  const { ctx, app } = chargerApp();
-  const tmdb = [];
-  ctx.fetch = async url => {
-    if (url.startsWith('canal_plus.json')) {
-      return reponse({ genere: new Date().toISOString(), fournisseurs: '381|350', complet: true, ids: ['movie-1', 'tv-2'] });
-    }
-    tmdb.push(url);
-    return reponse({ total_pages: 1, results: [] });
-  };
-  await ctx.ensureCanalFR();
-  assert.equal(tmdb.length, 0, tmdb.length + ' appels TMDB');
-  assert.ok(app.canalSet.has('movie-1') && app.canalSet.has('tv-2'));
-});
-
-test('P2 : liste du robot trop vieille (robot arrêté), repli sur TMDB', async () => {
-  const { ctx, app } = chargerApp();
-  let tmdb = 0;
-  ctx.fetch = async url => {
-    if (url.startsWith('canal_plus.json')) {
-      return reponse({ genere: new Date(Date.now() - 5 * 86400000).toISOString(), fournisseurs: '381|350', complet: true, ids: ['movie-1'] });
-    }
-    tmdb++;
-    return reponse({ total_pages: 1, results: [{ id: 9 }] });
-  };
-  await ctx.ensureCanalFR();
-  assert.ok(tmdb > 0);
-  assert.ok(app.canalSet.has('movie-9') && !app.canalSet.has('movie-1'));
-});
-
 test('P4 : pas de fondu sur une très longue grille', () => {
   const { ctx } = chargerApp();
   let fondus = 0, cartes = 581;
