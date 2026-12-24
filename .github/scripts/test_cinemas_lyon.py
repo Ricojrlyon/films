@@ -61,6 +61,17 @@ class Passages(unittest.TestCase):
         self.assertEqual(len(heures), 1, heures)
         self.assertIn(heures[0], (21, 22, 23), "programmé à %d h UTC : avec le retard de GitHub, pas vers 7 h à Paris" % heures[0])
 
+    def test_un_second_passage_le_mardi_soir(self):
+        # Choix du propriétaire (2026-12-24) : le passage de la nuit de lundi à
+        # mardi peut précéder la nouvelle semaine (le 22/12, à 4 h 26, il
+        # manquait les deux Pathé). Avec 3 h à 8 h 40 de retard, un départ prévu
+        # entre 13 h et 15 h UTC tombe le mardi soir à Paris.
+        from pathlib import Path
+        yml = (Path(__file__).resolve().parents[1] / 'workflows' / 'cinemas-lyon.yml').read_text(encoding='utf-8')
+        mardi = [int(h) for h in re.findall(r"cron:\s*'\d+ (\d+) \* \* 2'", yml)]
+        self.assertEqual(len(mardi), 1, mardi)
+        self.assertIn(mardi[0], (13, 14, 15))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,4 +1,4 @@
-# Cinémas de Lyon : chaque matin, le programme des 7 prochains jours de dix
+# Cinémas de Lyon : chaque matin, et le mardi soir, le programme des 7 prochains jours de dix
 # salles (Lumière Terreaux, Bellecour, Fourmi, Comœdia, UGC Part-Dieu,
 # Astoria, Cité Internationale, Confluence, Pathé Bellecour, Vaise), lu sur
 # AlloCiné, chaque film retrouvé chez TMDB, dans cinemas_lyon.json que le
@@ -10,7 +10,7 @@
 name: cinémas lyon
 
 on:
-  # Un passage par jour, voulu vers 7 h à Paris (choix du propriétaire,
+  # Un passage chaque jour, voulu vers 7 h à Paris (choix du propriétaire,
   # 2026-11-17). GitHub lance les passages programmés de ce dépôt avec 6 h à
   # 8 h 40 de retard (mesuré du 28/10 au 16/11 : 3 h 30 UTC parti entre
   # 10 h 40 et 12 h UTC ; 6 h UTC, robot Canal+, entre 12 h et 14 h 40 UTC).
@@ -22,6 +22,11 @@ on:
   # après-midi ou le mardi : le passage du mardi matin la prend.
   schedule:
     - cron: '30 22 * * *'   # 22 h 30 UTC la veille ; en pratique vers 7 h à Paris
+    # Second passage, le mardi (choix du propriétaire, 2026-12-24) : celui de la
+    # nuit précède parfois la nouvelle semaine (le 22/12, parti à 4 h 26 à
+    # Paris, il manquait l'essentiel des deux Pathé). Avec 3 h à 8 h 40 de
+    # retard, il part le mardi entre 18 h et minuit à Paris.
+    - cron: '15 14 * * 2'
   workflow_dispatch:
 
 permissions:

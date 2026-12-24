@@ -83,3 +83,34 @@ test('A1 : une année passée compte ses 365 jours', () => {
   assert.equal(d.enCours, false);
   assert.equal(d.tousLes, 365);
 });
+
+test('S1 : une coproduction compte pour chacun de ses pays', () => {
+  const { ctx, app } = chargerApp();
+  const vus = [
+    { country: 'France · Belgium' }, { country: 'France' }, { country: 'United States of America · USA' }, { country: '' }, {},
+  ];
+  const r = ctx.comptePays(vus, app.paysDeProduction);
+  assert.equal(r.n, 3); // films dont on connaît un pays
+  assert.deepEqual(JSON.parse(JSON.stringify(r.pays)), [['France', 2], ['Belgique', 1], ['États-Unis', 1]]);
+  // Deux réals nés dans le même pays : un film, pas deux
+  const nes = ctx.comptePays([{ director_countries: ['France', 'France'] }, { director_countries: ['Japan', 'France'] }], app.paysDeNaissance);
+  assert.deepEqual(JSON.parse(JSON.stringify(nes.pays)), [['France', 2], ['Japon', 1]]);
+});
+
+test('S2 : mois fiables si la moitié des films au moins ont le leur', () => {
+  const { ctx } = chargerApp();
+  const f = date_vue => ({ user: { date_vue } });
+  assert.equal(ctx.moisFiables([f('2022'), f('2022'), f('2022-11')]), false);
+  assert.equal(ctx.moisFiables([f('2022'), f('2022-11')]), true);
+  assert.equal(ctx.moisFiables([f('2025-01'), f('2025-02')]), true);
+});
+
+test('S3 : écart entre les notes calculé sur les vraies moyennes', () => {
+  const { ctx } = chargerApp();
+  // 6,9 et 7,0 à l'écran, mais 0,01 point d'écart
+  assert.equal(ctx.texteEcartNotes(6.943, 6.953), 'presque la même note : 0,01 point d\'écart');
+  assert.equal(ctx.texteEcartNotes(6.941, 6.943), 'même note moyenne');
+  assert.equal(ctx.texteEcartNotes(7, 7), 'même note moyenne');
+  assert.equal(ctx.texteEcartNotes(7.42, 7.1), '0,3 point de plus pour les réalisatrices');
+  assert.equal(ctx.texteEcartNotes(5, 7.5), '2,5 points de plus pour les réalisateurs');
+});

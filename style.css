@@ -2094,6 +2094,9 @@ a:focus-visible, [tabindex]:focus-visible,
   position: absolute; top: 22px; left: 14px; right: 8px; z-index: 8;
   display: flex; justify-content: space-between; align-items: center; font: 12px Bungee, sans-serif;
 }
+/* Écran à pellicule : tête et barres entre les deux bandes, pas dessus */
+.annee:has(.annee-pellicule) .annee-tete { left: 26px; right: 18px; }
+.annee:has(.annee-pellicule) .annee-barres { left: 26px; right: 26px; }
 .annee-btn { background: none; border: 0; color: inherit; font: 700 13px sans-serif; padding: 6px 8px; cursor: pointer; }
 .annee-btn:focus-visible { outline: 2px solid currentColor; }
 .annee.pause *, .annee.pause *::before { animation-play-state: paused !important; }
@@ -2333,7 +2336,8 @@ body.vue-stats { cursor: crosshair; }
 }
 
 /* Deux rubans de chantier en diagonale, qui défilent en sens inverse */
-.stats-rubans { height: 104px; margin: -8px 0 0; }
+/* (coupés au bord de la page, comme ceux du haut de la collection : inclinés, ils la débordaient) */
+.stats-rubans { height: 104px; margin: -8px -20px 0; overflow-x: clip; }
 .stats-ruban {
   position: absolute; left: -4%; width: 108%; overflow: hidden; white-space: nowrap; padding: 9px 0;
   border-top: 2px solid var(--bg); border-bottom: 2px solid var(--bg);
@@ -2495,7 +2499,7 @@ body.vue-stats { cursor: crosshair; }
 /* Top 5 et flop 5 : petits polaroïds scotchés et numérotés ; le flop en noir
    et blanc, tamponné « flop » */
 #stats-page .year-review-top { display: flex; flex-wrap: wrap; gap: 22px; padding: 14px 6px 10px; margin-bottom: 8px; counter-reset: rang; }
-@media (max-width: 760px) { #stats-page .year-review-top { flex-wrap: nowrap; overflow-x: auto; padding: 16px 10px 14px; } }
+@media (max-width: 760px) { #stats-page .year-review-top { flex-wrap: nowrap; overflow-x: auto; padding: 16px 10px 14px 24px; } }
 #stats-page .year-review-top .year-best-film {
   position: relative; flex: 0 0 124px; flex-direction: column; align-items: stretch; gap: 6px; max-width: none;
   padding: 8px 8px 10px; background: var(--papier); border-radius: 0; counter-increment: rang;
@@ -2943,6 +2947,12 @@ body.vue-stats .rubans-haut { display: none; }
 .rating-cell.tmdb .rating-cell-label { color: var(--cyan); }
 .rating-cell.tmdb .rating-cell-value-medium { font: 40px/1 'Bungee', sans-serif; color: var(--cyan); }
 .rating-cell.tmdb .rating-cell-footnote { font: 11px 'JetBrains Mono', monospace; }
+/* Cartes étroites : les 5 étoiles tiennent dans la carte, le ❤ dessous */
+@media (max-width: 480px) {
+  .rating-cell { min-width: min-content; padding: 14px 12px 12px; }
+  .rating-cell-stars-big { font-size: clamp(20px, 6.4vw, 28px); letter-spacing: 1px; }
+  .rating-cell-stars-big .rating-heart:not(:first-child) { margin-left: 0; }
+}
 .note-vs { align-self: center; font: 30px 'Bungee', sans-serif; color: var(--hot); transform: rotate(-10deg); text-shadow: 2px 2px 0 var(--profond); }
 /* Vu quand et où : un ticket crème à encoches */
 .viewing-card {

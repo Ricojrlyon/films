@@ -10,7 +10,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Découvrir** : à lyon, au cinéma, tendances, prochainement, canal+ ; la recherche cherche dans la catégorie affichée ; au plus un film américain sur trois en tri par popularité.
 - **Explorer** : recherche dans tout TMDB (films, séries, personnes), mêmes filtres que Découvrir.
 - **Reco** : 24 films proches de tes films aimés récents, renouvelés chaque mois, la moitié réalisés par des femmes quand c'est possible.
-- **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays, tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
+- **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays (une coproduction compte pour chacun), tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
 - **Ton année en films** : bouton du bilan, 10 écrans animés façon stories.
 - **Style « signal »** sur tout le site : vert acide, grain, glitch. Sous le haut de page, deux rubans (tes chiffres, tes derniers vus). Chaque page a son bandeau dessiné comme celui des stats, avec sa couleur et ses chiffres (`majHabillage`). La page se lit en quatre zones : navigation, réglages, bandeau, films. Les infos du film sont posées sur l'affiche, les étiquettes restent à l'intérieur. La fiche montre un polaroïd et les notes en duel. Sur téléphone, rien ne redessine la page en continu.
 - **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher, enrichir.
@@ -50,7 +50,7 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 ## Robots
 
 - **Canal+** (`canal-plus.yml`, chaque jour) : un ticket GitHub (envoyé par mail) quand un film « à voir » arrive sur Canal+ ; écrit `canal_plus.json` (Canal+ et Apple TV, fournisseurs `381|350`, la même valeur qu'`ABONNEMENT_CANAL` d'`app.js`) pour les pastilles ; ferme un éventuel ancien ticket « données TMDB à relire ».
-- **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour partir vers 7 h à Paris, GitHub ayant 6 à 8 h de retard) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
+- **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour partir vers 7 h à Paris, GitHub ayant 6 à 8 h de retard ; second passage le mardi soir, quand les salles ont publié la nouvelle semaine) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
 - **Tests** (`tests.yml`) : à chaque envoi qui touche au code.
 - Lancer un robot à la main : onglet Actions, choisir le robot, Run workflow. GitHub suspend les robots d'un dépôt inactif 60 jours.
 

@@ -72,3 +72,19 @@ test('D10 : un enregistrement en cours est compté (la page demande avant de se 
   await envoi;
   assert.equal(app.envoisEnCours, 0);
 });
+
+test('D11 : le ticket de la fiche, une phrase par date et par lieu', () => {
+  const { ctx } = chargerApp();
+  const t = (date_vue, lieu, statut = 'vu') => ctx.texteVisionnage({ statut, date_vue, lieu }).replace(/<[^>]+>/g, '');
+  assert.equal(t('2026-12', 'Cinéma'), 'Vu en décembre 2026, au cinéma');
+  assert.equal(t('2022', 'Disque dur'), 'Vu en 2022, sur disque dur');
+  assert.equal(t('before-2022', 'Disque dur'), 'Vu avant 2022, sur disque dur');
+  assert.equal(t('before-2022', 'Autre'), 'Vu avant 2022, ailleurs');
+  assert.equal(t('2026-10', 'Stremio'), 'Vu en octobre 2026, sur Stremio');
+  assert.equal(t('2026-10', ''), 'Vu en octobre 2026');
+  assert.equal(t(null, 'Cinéma'), 'Vu au cinéma');
+  assert.equal(t('', ''), 'Vu, date inconnue');
+  assert.equal(t(null, null, 'a_voir'), 'Dans ta liste');
+  // Lieu saisi à la main dans films.json : affiché tel quel, sans code
+  assert.match(ctx.texteVisionnage({ statut: 'vu', date_vue: '2026', lieu: '<img>' }), /&lt;img&gt;/);
+});

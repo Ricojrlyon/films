@@ -96,9 +96,11 @@ function normalizeRatings(films) {
 // passe par ici — changer d'échelle = changer ce tableau.
 const RATING_OUT_OF_10 = [2, 4, 6, 8, 9.5, 10];
 function ratingOutOf10(rating) { return RATING_OUT_OF_10[rating - 1]; }
+// Nombre à virgule, à la française
+const virgule = (v, decimales = 1) => v.toFixed(decimales).replace('.', ',');
 function formatOutOf10(rating) {
   const v = ratingOutOf10(rating);
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  return Number.isInteger(v) ? String(v) : virgule(v);
 }
 
 // Entrées de films.json retouchées à la main : une seule entrée abîmée ne
@@ -2190,7 +2192,7 @@ function openModal(f, opts) {
   const tmdbRatingHtml = f.tmdb_rating ? `
     <div class="rating-cell tmdb">
       <div class="rating-cell-label">tmdb</div>
-      <div class="rating-cell-value-medium">${f.tmdb_rating.toFixed(1)}<span class="denominator"> / 10</span></div>
+      <div class="rating-cell-value-medium">${virgule(f.tmdb_rating)}<span class="denominator"> / 10</span></div>
       <div class="rating-cell-footnote" style="color: var(--ink-mute)">moyenne tmdb</div>
     </div>` : '';
 
@@ -2203,17 +2205,9 @@ function openModal(f, opts) {
   if (!tmdbOnly) {
     const u = f.user || {};
     const statusLabel = u.statut === 'a_voir' ? 'à voir' : 'vu';
-    let viewingText = '';
-    if (u.statut === 'vu') {
-      viewingText = `Vu en <strong>${escapeHtml(u.date_vue_label || '?')}</strong>`;
-      if (u.lieu) viewingText += ` au <strong>${escapeHtml(u.lieu)}</strong>`;
-    } else {
-      viewingText = 'à voir';
-      if (u.lieu) viewingText += ` · <strong>${escapeHtml(u.lieu)}</strong>`;
-    }
     viewingHtml = `
       <div class="viewing-card">
-        <div class="viewing-card-text">${viewingText}</div>
+        <div class="viewing-card-text">${texteVisionnage(u)}</div>
         <div class="viewing-card-status ${escapeHtml(u.statut)}">${statusLabel}</div>
       </div>`;
   }
@@ -2493,16 +2487,23 @@ async function addTmdbFilmToCollection(film, statut, userData) {
 // compte pas), on mémorise l'élément d'où l'on vient (la carte) et la
 // sélection clavier entre dans la fiche, sur le bouton fermer.
 let modalReturnFocus = null;
+// Une fiche s'ouvre toujours en haut (le navigateur garde sinon la position de
+// la précédente : titre et croix hors de l'écran). « Précédent » vers la même
+// fiche, au retour d'une filmographie, la rend là où on l'avait laissée.
+let modalQuittee = { id: null, y: 0 };
 function showModalBackdrop() {
   const backdrop = document.getElementById('modal-backdrop');
   if (backdrop.classList.contains('open')) return;
   backdrop.classList.add('open');
+  backdrop.scrollTop = navApplying && modalQuittee.id === openModalCtx.id ? modalQuittee.y : 0;
   modalReturnFocus = document.activeElement;
   document.getElementById('modal-close').focus({ preventScroll: true });
 }
 
 function closeModal() {
-  document.getElementById('modal-backdrop').classList.remove('open');
+  const backdrop = document.getElementById('modal-backdrop');
+  if (backdrop.classList.contains('open')) modalQuittee = { id: openModalCtx.id, y: backdrop.scrollTop };
+  backdrop.classList.remove('open');
   modalSaisie = false;
   majFenetres(); // la page redevient utilisable avant d'y rendre la sélection
   document.body.style.overflow = '';
@@ -2624,7 +2625,7 @@ function renderStats() {
   // Total minutes (only for "vu", with known runtime)
   const totalMin = vus.reduce((s, f) => s + (f.runtime || 0), 0);
   const totalHours = Math.round(totalMin / 60);
-  const totalDays = (totalMin / (60 * 24)).toFixed(1);
+  const totalDays = virgule(totalMin / (60 * 24));
 
   // Average rating (excluding null)
   const rated = vus.filter(f => f.user?.rating);
@@ -2730,8 +2731,8 @@ function renderStats() {
   renderRatingDist();
   renderGenreRatingChart();
   renderHeatmap();
-  renderOriginChart();
-  renderDirectorCountryChart();
+  renderPaysChart('origin', paysDeProduction, 'une coproduction compte pour chaque pays');
+  renderPaysChart('director-country', paysDeNaissance, 'un film à plusieurs réals compte pour chaque pays');
   renderGenreChart();
   renderDirectorChart();
   renderActorChart();
@@ -2746,6 +2747,11 @@ function renderStats() {
 // Tout vient de films.json, sans appel TMDB. Les chiffres et temps forts
 // cliquables mènent aux vus filtrés (goToVusWithFilters), les films à leur fiche.
 let yearReviewYear = null;
+// Le mois de visionnage manque à trop de films (47 sur 49 en 2022) : ni moyenne
+// par mois, ni « mois le plus chargé », qui ne parleraient que de quelques-uns
+const avecMois = f => /^\d{4}-\d{2}$/.test(f.user?.date_vue || '');
+function moisFiables(films) { return films.filter(avecMois).length * 2 >= films.length; }
+
 function renderYearReview() {
   const yearsEl = document.getElementById('year-review-years');
   const root = document.getElementById('year-review');
@@ -2826,7 +2832,8 @@ function renderYearReview() {
     `<button class="yr-fact" data-film-id="${escapeHtml(f.id)}"><span class="yr-fact-label">${label}</span><span class="yr-fact-value">${escapeHtml(displayTitle(f.id, f.title))}</span><span class="yr-fact-detail">${valeur}</span></button>`;
   const faits = [];
   const mois = compte(fs.map(f => /^\d{4}-\d{2}$/.test(f.user.date_vue) ? f.user.date_vue.slice(5, 7) : null));
-  if (mois.length) faits.push(fait('mois le plus chargé', `${MOIS[+mois[0][0] - 1]} · ${mois[0][1]} films`, { yearvu: Y, mois: mois[0][0] }));
+  if (!moisFiables(fs)) faits.push(fait('mois le plus chargé', 'inconnu', null, `${fs.filter(f => !avecMois(f)).length} films sur ${fs.length} sans leur mois`));
+  else if (mois.length) faits.push(fait('mois le plus chargé', `${MOIS[+mois[0][0] - 1]} · ${mois[0][1]} films`, { yearvu: Y, mois: mois[0][0] }));
   const nouveaux = fs.filter(f => String(f.year) === Y).length;
   faits.push(fait(`sortis en ${Y}`, `${nouveaux} films`, null, `${fs.length - nouveaux} plus anciens (rattrapages)`));
   const avant = new Set(vus.filter(f => (f.user.date_vue || '').startsWith('before-') || (anneeVue(f) && anneeVue(f) < Y)).flatMap(reals));
@@ -3045,8 +3052,9 @@ function renderMonthsChart() {
     acc[1] += 1;
     perYearAvg.set(yr, acc);
   }
+  const vusEn = yr => state.films.filter(f => f.user?.statut === 'vu' && (f.user.date_vue || '').startsWith(yr));
   const avgChips = [...perYearAvg.entries()].map(([yr, [sum, n]]) =>
-    `<span><strong style="color: var(--ink-soft)">${yr}</strong> ${(sum / n).toFixed(1).replace('.', ',')}/mois</span>`
+    `<span><strong style="color: var(--ink-soft)">${yr}</strong> ${moisFiables(vusEn(yr)) ? virgule(sum / n) + '/mois' : 'mois inconnus'}</span>`
   ).join('');
 
   // Bottom legend: moyenne mensuelle par année + bornes de la série
@@ -3137,79 +3145,37 @@ function renderHeatmap() {
   });
 }
 
-function renderOriginChart() {
-  // Films vus uniquement, comptage FRACTIONNAIRE : une co-production « A · B · C »
-  // ajoute 1/3 à chaque pays → le total colle au nombre de films vus au lieu de
-  // gonfler (avant : chaque pays comptait 1, un film à 3 pays comptait 3 fois).
-  const weights = new Map();
-  let knownCount = 0;
-  const vus = state.films.filter(f => f.user?.statut === 'vu');
-  for (const f of vus) {
-    if (!f.country) continue;
-    // Normaliser au rendu aussi : d'anciennes fiches stockent « United States
-    // of America » / « United Kingdom » bruts → fusionnés (États-Unis, Royaume-Uni)
-    const parts = [...new Set(f.country.split(' · ').map(s => countryFr(s.trim())).filter(Boolean))];
-    if (!parts.length) continue;
-    knownCount++;
-    const w = 1 / parts.length;
-    for (const p of parts) weights.set(p, (weights.get(p) || 0) + w);
+// Pays d'un film, en français et sans doublon : pays de production (d'anciennes
+// fiches les ont en anglais), pays de naissance des réals
+const paysDeProduction = f => [...new Set((f.country || '').split(' · ').map(c => countryFr(c.trim())).filter(Boolean))];
+const paysDeNaissance = f => [...new Set(dirCountriesOf(f))];
+// Un film compte pour 1 dans chacun de ses pays (choix du propriétaire,
+// 2026-12-24) : le nombre affiché est celui des films que le clic ouvre, comme
+// dans le bilan de l'année. Le total dépasse donc le nombre de films vus.
+function comptePays(films, paysDuFilm) {
+  const compte = new Map();
+  let n = 0;
+  for (const f of films) {
+    const pays = paysDuFilm(f);
+    if (pays.length) n++;
+    for (const p of pays) compte.set(p, (compte.get(p) || 0) + 1);
   }
-  const total = vus.length;
-  const missing = total - knownCount;
-
-  // Coverage line
-  const coverageEl = document.getElementById('origin-coverage');
-  if (coverageEl) {
-    coverageEl.textContent = `${knownCount} / ${total} films vus analysés${missing > 0 ? ` · ${missing} sans pays` : ''}`;
-  }
-
-  // Render bars (top 10) — valeur arrondie à l'affichage
-  const sorted = [...weights.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const max = sorted.length ? sorted[0][1] : 1;
-  const root = document.getElementById('origin-chart');
-  if (!root) return;
-  if (sorted.length === 0) {
-    root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic;">aucun pays connu pour le moment. clique "enrichir" pour récupérer ces données via tmdb.</div>';
-    return;
-  }
-  root.innerHTML = sorted.map(([country, w]) => `
-    <div class="bar-row">
-      <div class="bar-label">${escapeHtml(country)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(w / max * 100).toFixed(1)}%"></div></div>
-      <div class="bar-value">${Math.round(w)}</div>
-    </div>`).join('');
+  return { n, pays: [...compte].sort((a, b) => b[1] - a[1]) };
 }
 
-function renderDirectorCountryChart() {
-  // Films vus, comptage fractionnaire réparti entre les réalisateurs dont le
-  // pays de naissance est connu (données enrichies via TMDB /person).
-  const weights = new Map();
-  let known = 0;
-  const vus = state.films.filter(f => f.user?.statut === 'vu');
-  for (const f of vus) {
-    const cs = dirCountriesOf(f);
-    if (!cs.length) continue;
-    known++;
-    const w = 1 / cs.length;
-    for (const c of cs) weights.set(c, (weights.get(c) || 0) + w);
-  }
-  const coverageEl = document.getElementById('director-country-coverage');
-  if (coverageEl) coverageEl.textContent = `${known} / ${vus.length} films vus analysés`;
-
-  const root = document.getElementById('director-country-chart');
+function renderPaysChart(id, paysDuFilm, mention) {
+  const root = document.getElementById(id + '-chart');
   if (!root) return;
-  if (weights.size === 0) {
-    root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic;">pas encore de données. clique « ↻ enrichir genres &amp; réalisateurs » (section parité) pour les récupérer via tmdb.</div>';
-    return;
-  }
-  const sorted = [...weights.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const max = sorted[0][1];
-  root.innerHTML = sorted.map(([country, w]) => `
+  const vus = state.films.filter(f => f.user?.statut === 'vu');
+  const { n, pays } = comptePays(vus, paysDuFilm);
+  document.getElementById(id + '-coverage').textContent = `${n < vus.length ? `${n} / ${vus.length} films vus` : `${n} films vus`} · ${mention}`;
+  const max = pays.length ? pays[0][1] : 1;
+  root.innerHTML = pays.slice(0, 10).map(([nom, c]) => `
     <div class="bar-row">
-      <div class="bar-label">${escapeHtml(country)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(w / max * 100).toFixed(1)}%"></div></div>
-      <div class="bar-value">${Math.round(w)}</div>
-    </div>`).join('');
+      <div class="bar-label">${escapeHtml(nom)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
+      <div class="bar-value">${c}</div>
+    </div>`).join('') || '<div style="color: var(--ink-mute); font-style: italic;">aucun pays connu pour le moment.</div>';
 }
 
 // Couleur d'une case « genre × note » (page stats, style signal) : du fond des
@@ -3380,7 +3346,7 @@ function renderGenreRatingChart() {
   // Barres sur l'échelle /10, la même que la carte « note moyenne »
   root.innerHTML = entries.map(([g, avg, n]) => {
     const pct = (avg / 10 * 100).toFixed(1);
-    const value = avg.toFixed(1);
+    const value = virgule(avg);
     return `<div class="bar-row">
       <div class="bar-label">${escapeHtml(g)}</div>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
@@ -3444,6 +3410,15 @@ function notesSelonGenreReal(vus) {
   return { femmes: groupe(femmes), hommes: groupe(hommes) };
 }
 
+// Écart entre les deux moyennes, avant arrondi. Trop petit pour compter, il est
+// donné au centième si les notes affichées diffèrent (6,9 et 7,0 pour 0,01 point)
+function texteEcartNotes(femmes, hommes) {
+  const ecart = Math.abs(femmes - hommes);
+  if (virgule(femmes) === virgule(hommes)) return 'même note moyenne';
+  if (ecart < 0.05) return `presque la même note : ${virgule(ecart, 2)} point d'écart`;
+  return `${virgule(ecart)} point${ecart >= 1.95 ? 's' : ''} de plus pour les ${femmes > hommes ? 'réalisatrices' : 'réalisateurs'}`;
+}
+
 function renderGenderBalance() {
   const vus = state.films.filter(f => f.user?.statut === 'vu');
   const root = document.getElementById('gender-balance');
@@ -3498,7 +3473,7 @@ function renderGenderBalance() {
           ${u > 0 ? `<div class="gender-balance-seg unknown" style="width:${pctU}%">${u}</div>` : ''}
         </div>
         <div class="gender-balance-legend">
-          <span class="cle male">hommes ${pctM}%</span><span class="cle female">femmes ${pctF}%</span>${u > 0 ? `<span>non renseigné ${pctU}%</span>` : ''}
+          <span class="cle male">hommes ${virgule(m / total * 100)} %</span><span class="cle female">femmes ${virgule(f / total * 100)} %</span>${u > 0 ? `<span>non renseigné ${virgule(u / total * 100)} %</span>` : ''}
         </div>
       </div>`;
   };
@@ -3508,18 +3483,13 @@ function renderGenderBalance() {
   const N = notesSelonGenreReal(vus);
   let notesHtml = '';
   if (N.femmes.n >= 3 && N.hommes.n >= 3) {
-    const virgule = v => v.toFixed(1).replace('.', ',');
     const ligne = (nom, cls, x) => `
         <div class="bar-row bar-row-clickable note-${cls === 'female' ? 'f' : 'h'}" ${go({ realGenre: cls === 'female' ? 'f' : 'h' }, `${nom} : voir ces films`)}>
           <div class="bar-label">${nom}</div>
           <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(x.note * 10).toFixed(1)}%"></div></div>
           <div class="bar-value">${virgule(x.note)}</div>
         </div>`;
-    // Écart entre les deux notes affichées (arrondies), pour que le texte dise
-    // la même chose que les barres (7,0 et 6,9 : 0,1 point, pas « même note »)
-    const ecart = (Math.round(N.femmes.note * 10) - Math.round(N.hommes.note * 10)) / 10;
-    const texte = ecart === 0 ? 'même note moyenne'
-      : `${virgule(Math.abs(ecart))} point${Math.abs(ecart) >= 2 ? 's' : ''} de plus pour les ${ecart > 0 ? 'réalisatrices' : 'réalisateurs'}`;
+    const texte = texteEcartNotes(N.femmes.note, N.hommes.note);
     notesHtml = `
       <div class="gender-balance-row gender-notes">
         <div class="gender-balance-label">ta note moyenne</div>
@@ -5103,11 +5073,13 @@ function messageErreur(e) {
 }
 
 // ----------------- TOAST --------------------
+let toastMinuterie = null;
 function showToast(msg, type = '') {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast show ' + type;
-  setTimeout(() => el.className = 'toast', 3500);
+  clearTimeout(toastMinuterie); // celle du message précédent effacerait celui-ci trop tôt
+  toastMinuterie = setTimeout(() => el.className = 'toast', 3500);
 }
 
 // ----------------- ADMIN SETUP --------------------
@@ -5326,6 +5298,19 @@ function formatDateLabel(dv) {
     return names[parseInt(m, 10) - 1] + ' ' + y;
   }
   return dv;
+}
+
+// Ticket de la fiche (HTML) : « Vu en décembre 2026, au cinéma », « Vu avant
+// 2022, sur disque dur ». À voir : le tampon le dit déjà, pas deux fois.
+const LIEU_PHRASE = { 'Cinéma': ['au ', 'cinéma'], 'Stremio': ['sur ', 'Stremio'], 'Disque dur': ['sur ', 'disque dur'], 'Autre': ['', 'ailleurs'] };
+function texteVisionnage(u) {
+  const fort = t => `<strong>${escapeHtml(t)}</strong>`;
+  const [mot, nom] = LIEU_PHRASE[u.lieu] || ['', u.lieu];
+  const lieu = u.lieu ? mot + fort(nom) : '';
+  if (u.statut !== 'vu') return 'Dans ta liste' + (lieu ? ' · ' + lieu : '');
+  const date = formatDateLabel(u.date_vue).toLowerCase();
+  if (!date) return lieu ? 'Vu ' + lieu : 'Vu, date inconnue';
+  return 'Vu ' + (date.startsWith('avant ') ? 'avant ' + fort(date.slice(6)) : 'en ' + fort(date)) + (lieu ? ', ' + lieu : '');
 }
 
 // ----------------- EDIT FILM (within detail modal) --------------------
@@ -5845,16 +5830,16 @@ function wireEvents() {
     navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
   });
 
-  // Reset — restore defaults including the per-tab sort
+  // « reset » : filtres vides et tri d'origine, sans quitter l'onglet
   document.getElementById('filter-reset').addEventListener('click', () => {
-    state.filters = filtresVides('a_voir');
-    state.sort = TAB_SORT_DEFAULTS.a_voir;
+    state.filters = filtresVides(state.view);
+    state.sort = TAB_SORT_DEFAULTS[state.view];
     document.getElementById('search').value = '';
     Object.keys(filterIds).forEach(id => { document.getElementById(id).value = ''; });
     document.querySelectorAll('#rating-chips .rating-chip').forEach(c => c.classList.remove('active'));
-    document.getElementById('sort').value = TAB_SORT_DEFAULTS.a_voir;
-    setView('a_voir');
-    navLater('tab');
+    document.getElementById('sort').value = state.sort;
+    applyFilters();
+    navReplace();
   });
 
   document.getElementById('discover-more').addEventListener('click', loadMoreDiscover);
@@ -6347,7 +6332,7 @@ function donneesAnnee(vus, Y, maintenant = new Date()) {
   const mois = new Array(12).fill(0);
   for (const f of fs) if (/^\d{4}-\d{2}$/.test(f.user.date_vue)) mois[+f.user.date_vue.slice(5, 7) - 1]++;
   const moisMax = Math.max(...mois);
-  const moisTop = moisMax ? mois.indexOf(moisMax) : -1;
+  const moisTop = moisMax && moisFiables(fs) ? mois.indexOf(moisMax) : -1;
   const filmDuMois = moisTop < 0 ? null
     : fs.filter(f => f.user.date_vue === `${Y}-${String(moisTop + 1).padStart(2, '0')}` && f.user.rating).sort(parNote)[0] || null;
   // Parité (mêmes règles que la section parité et le filtre)
@@ -6415,7 +6400,6 @@ const anneeAffiche = (f, cls, style) => f && f.poster
   : '';
 // Nombre qui défile jusqu'à sa valeur à l'arrivée sur l'écran
 const anneeNombre = (n, suffixe = '') => `<span class="annee-compte" data-compte="${n}" data-suffixe="${escapeHtml(suffixe)}">${n}${escapeHtml(suffixe)}</span>`;
-const virguleAnnee = v => v.toFixed(1).replace('.', ',');
 
 // Les écrans : [couleur du texte de la tête, résumé lu par les lecteurs d'écran, HTML]
 function anneeEcrans(d) {
@@ -6568,7 +6552,7 @@ function anneeEcrans(d) {
   const circ = 2 * Math.PI * 80;
   const N = d.notesReal;
   const notesTxt = N.femmes.n >= 3 && N.hommes.n >= 3
-    ? `<div class="annee-carte-p anim-monte" style="--d:1.3s"><b>ta note</b><span><em class="vert">${virguleAnnee(N.femmes.note)}</em> réalisatrices · <em class="violet">${virguleAnnee(N.hommes.note)}</em> réalisateurs</span></div>` : '';
+    ? `<div class="annee-carte-p anim-monte" style="--d:1.3s"><b>ta note</b><span><em class="vert">${virgule(N.femmes.note)}</em> réalisatrices · <em class="violet">${virgule(N.hommes.note)}</em> réalisateurs</span></div>` : '';
   e.push(['#fff', `${d.femmes} % de tes films réalisés par des femmes`, `
     <div class="annee-ecran" style="background:#120a1f">
       <div class="annee-bloc anim-monte" style="top:74px;left:20px;right:20px;color:#fff;text-align:center"><div class="annee-titre" style="font-size:24px">côté parité</div></div>
