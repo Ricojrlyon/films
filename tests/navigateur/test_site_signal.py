@@ -205,7 +205,7 @@ class SiteSignal(Banc):
             if not actif:
                 self.page.click('.tab[data-view="vu"]')
                 self.attendre(lambda: self.js('state.view === "vu"'))
-            self.assertIn(self.js('getComputedStyle(document.querySelector(".tab-reco"), "::after").content'), ('none', 'normal'))
+            self.assertIn(self.js('getComputedStyle(document.querySelector(".tab[data-view=reco]"), "::after").content'), ('none', 'normal'))
 
     def test_texte_d_aide_d_explorer_en_police_simple(self):
         # « tape au moins deux lettres… » était en Bungee évidé, difficile à lire

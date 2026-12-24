@@ -32,7 +32,7 @@ class Recherche(Banc):
         self.ouvrir()
         self.decouvrir()
         self.attendre(lambda: self.titres() == ['Dune deux', 'Un autre film'] or self.titres() == ['Un autre film', 'Dune deux'])
-        self.assertEqual(self.page.get_attribute('#discover-search', 'placeholder'), 'cherche dans « à lyon »…')
+        self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher dans « à lyon »')
         self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: self.titres() == ['Dune deux'])
         self.assertEqual(self.titres(), ['Dune deux'], 'résultats hors du programme de Lyon')
@@ -48,7 +48,7 @@ class Recherche(Banc):
         self.decouvrir()
         self.page.click('.explorer-cat[data-cat="now_playing"]')
         self.attendre(lambda: len(self.titres()) > 5)
-        self.assertEqual(self.page.get_attribute('#discover-search', 'placeholder'), 'cherche dans « au cinéma »…')
+        self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher dans « au cinéma »')
         self.page.fill('#discover-search', 'affiche 7')
         self.attendre(lambda: self.titres() == ['À l’affiche 7'])
         self.assertEqual(self.titres(), ['À l’affiche 7'])
@@ -84,9 +84,9 @@ class Recherche(Banc):
 
     def test_pas_de_plus_devant_decouvrir(self):
         self.ouvrir()
-        avant = self.js('getComputedStyle(document.querySelector(".tab-discover"), "::before").content')
+        avant = self.js('getComputedStyle(document.querySelector(".tab[data-view=discover]"), "::before").content')
         self.assertIn(avant, ('none', 'normal', ''))
-        self.assertEqual(self.js('document.querySelector(".tab-discover").textContent.trim()'), 'découvrir')
+        self.assertEqual(self.js('document.querySelector(".tab[data-view=discover]").textContent.trim()'), 'découvrir')
 
     def test_onglet_actif_lisible_sous_la_souris(self):
         self.ouvrir()

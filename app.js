@@ -726,7 +726,7 @@ function majEnteteDiscover(category) {
     sortSel.classList.toggle('active', sortSel.value !== discoverSortDefaut(category));
   }
   const pill = document.querySelector(`#discover-categories .explorer-cat[data-cat="${category}"]`);
-  document.getElementById('discover-search').placeholder = 'cherche dans « ' + (pill ? pill.textContent : category) + ' »…';
+  document.getElementById('discover-search').setAttribute('aria-label', 'chercher dans « ' + (pill ? pill.textContent : category) + ' »');
 }
 
 async function fetchAndRenderDiscover(category) {
@@ -5635,6 +5635,10 @@ function wireEvents() {
   // (chaque onglet est une étape de l'historique : « précédent » y revient)
   document.querySelectorAll('#status-tabs .tab[data-view]').forEach(t => {
     t.addEventListener('click', () => {
+      // Le menu suit l'écran : une page s'ouvre en haut, pas au milieu de celle
+      // qu'on quitte, et depuis les stats on revient à la collection
+      if (document.body.classList.contains('vue-stats')) showPage('collection');
+      window.scrollTo({ top: 0, behavior: 'instant' });
       setView(t.dataset.view);
       navLater('tab');
       // Explorer : prêt à taper

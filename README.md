@@ -4,7 +4,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 
 ## Fonctionnalités
 
-- **Collection** : onglets « à voir » (ordre d'ajout) et « vus » (date de visionnage), recherche, filtres (genre, lieu, décennie, année et mois vus, pays du film, pays du réal, réalisé par une femme ou un homme, premier rôle, notes), tris.
+- **Collection** : pages « à voir » (ordre d'ajout) et « vus » (date de visionnage), recherche, filtres (genre, lieu, décennie, année et mois vus, pays du film, pays du réal, réalisé par une femme ou un homme, premier rôle, notes), tris.
 - **Fiche** : affiche, synopsis, casting cliquable, ta note face à la moyenne TMDB, bande-annonce, « où le voir » (salles de Lyon, plateformes en France via JustWatch).
 - **Filmographie** : un clic sur un nom ouvre ses films, « vu X sur Y ».
 - **Découvrir** : à lyon, au cinéma, tendances, prochainement, canal+ ; la recherche cherche dans la catégorie affichée ; au plus un film américain sur trois en tri par popularité.
@@ -12,7 +12,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Reco** : 24 films proches de tes films aimés récents, renouvelés chaque mois, la moitié réalisés par des femmes quand c'est possible.
 - **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays (une coproduction compte pour chacun), tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
 - **Ton année en films** : bouton du bilan, 10 écrans animés façon stories.
-- **Style « signal »** sur tout le site : vert acide, grain, glitch. Sous le haut de page, deux rubans (tes chiffres, tes derniers vus). Chaque page a son bandeau dessiné comme celui des stats, avec sa couleur et ses chiffres (`majHabillage`). La page se lit en quatre zones : navigation, réglages, bandeau, films. Les infos du film sont posées sur l'affiche, les étiquettes restent à l'intérieur. La fiche montre un polaroïd et les notes en duel. Sur téléphone, rien ne redessine la page en continu ; partout, un bloc hors de l'écran arrête ses animations (`.hors-ecran`).
+- **Style « signal »** sur tout le site : vert acide, grain, glitch. Sous le haut de page, deux rubans (tes chiffres, tes derniers vus). Chaque page a son bandeau dessiné comme celui des stats, avec sa couleur et ses chiffres (`majHabillage`). Un menu flottant en bas de l'écran, une icône par page (à voir, vus, découvrir, explorer, reco), reste visible partout. La page se lit en quatre zones : bandeau, recherche, réglages, films. Les infos du film sont posées sur l'affiche, les étiquettes restent à l'intérieur. La fiche montre un polaroïd et les notes en duel. Sur téléphone, rien ne redessine la page en continu ; partout, un bloc hors de l'écran arrête ses animations (`.hors-ecran`).
 - **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher, enrichir.
 - **Application** : s'installe sur l'écran d'accueil (manifeste et icône « \*F » vert acide décalé de rose et de bleu, comme l'aperçu de partage et l'icône d'onglet). Le bouton « précédent » referme ce qui a été ouvert en dernier.
 

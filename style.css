@@ -122,36 +122,11 @@ body {
    ============================================================ */
 .filter-bar {
   display: flex;
-  gap: 12px;
   align-items: center;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-}
-
-.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-.tab {
-  background: transparent;
-  border: 1px solid var(--rule);
-  color: var(--ink-soft);
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-.tab:hover { color: var(--ink); }
-.tab.active {
-  background: var(--warm);
-  color: var(--bg);
-  border-color: var(--warm);
 }
 
 /* Rétrécit au besoin : avec 240 px minimum, « + filtres » sortait de l'écran sous 348 px */
-.search-wrap { flex: 1 1 160px; min-width: 0; max-width: 380px; position: relative; }
+.search-wrap { flex: 1; min-width: 0; position: relative; }
 .search-input {
   width: 100%;
   background: var(--bg-elev);
@@ -1686,23 +1661,6 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
   .explorer-cat { padding: 8px; letter-spacing: 0; }
 }
 
-/* Onglets découvrir, explorer, reco : même forme que les autres, survol doré */
-.tab-discover, .tab-explorer, .tab-reco {
-  border-color: var(--rule);
-  color: var(--ink-soft);
-}
-/* Pas sur l'onglet actif : texte doré sur fond doré, invisible sous la souris */
-.tab-discover:not(.active):hover, .tab-explorer:not(.active):hover, .tab-reco:not(.active):hover { color: var(--warm); border-color: var(--warm); }
-
-/* Collection controls (search + filter button) — hidden in discover/reco views */
-.collection-controls {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex: 1;
-  justify-content: flex-end;
-}
-
 /* View headers (discover, explorer, reco) */
 .view-header {
   margin-bottom: 16px;
@@ -2645,28 +2603,16 @@ body.vue-stats .rubans-haut { display: none; }
 .ruban-haut-2 { top: 46px; background: var(--hot); transform: rotate(1.2deg); }
 .ruban-haut-2 div { animation-direction: reverse; animation-duration: 90s; }
 
-/* ---------- Quatre zones bien séparées :
-   1. navigation (onglets + recherche) : barre pleine, sombre
-   2. réglages (catégories, filtres) : panneau bordé de bleu, étiqueté
-   3. titre : en grand, libre sur le fond, souligné de vert
-   4. films : étiquette verte « N résultats » accrochée sous le trait */
+/* ---------- Quatre zones bien séparées, de haut en bas :
+   1. bandeau de la page
+   2. recherche : barre pleine, sombre
+   3. réglages (catégories, filtres) : panneau bordé de bleu, étiqueté
+   4. films : étiquette verte « N résultats » accrochée sous le trait
+   et la navigation dans le menu flottant */
 .filter-bar {
-  gap: 14px; margin-bottom: 0; padding: 14px 16px 12px;
+  gap: 14px; margin: 30px 0 0; padding: 12px 16px;
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 18px;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3);
-}
-.tabs { gap: 10px; padding-top: 8px; }
-.tab {
-  position: relative; padding: 9px 16px; border-radius: 999px; border-color: var(--rule-strong);
-  font-size: 11px; font-weight: 700; line-height: 15px;
-}
-/* Sur téléphone, rangement fixe : « à voir » et « vus » sur une ligne, les
-   trois autres sur la suivante (avant, « découvrir » changeait de ligne
-   à l'arrivée des polices et la page sautait) */
-@media (max-width: 600px) {
-  .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); flex: 1 1 100%; }
-  .tab { grid-column: span 2; padding-left: 8px; padding-right: 8px; }
-  .tab[data-view="a_voir"], .tab[data-view="vu"] { grid-column: span 3; }
 }
 /* Sur téléphone, le menu toujours à côté du nom du site, comme sur
    ordinateur : jamais de retour à la ligne (avant, il passait dessous selon
@@ -2682,7 +2628,43 @@ body.vue-stats .rubans-haut { display: none; }
   .masthead .wordmark { font-size: 18px; }
   .nav-btn { padding-left: 8px; padding-right: 8px; }
 }
-.tab.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.5); }
+/* ---------- Menu flottant : une icône par page (à voir, vus, découvrir,
+   explorer, reco), toujours à portée de pouce ; sous les fiches ouvertes */
+.tabs {
+  position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
+  display: flex; justify-content: space-between; gap: 6px; padding: 7px;
+  background: var(--profond); border: 2px solid var(--rule-strong); border-radius: 999px;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 0 0 5px rgba(22, 31, 37, 0.55), 0 14px 34px rgba(0, 0, 0, 0.6);
+}
+.tab {
+  position: relative; display: grid; place-items: center; width: 64px; height: 48px; padding: 0;
+  background: none; border: 0; border-radius: 999px; color: var(--ink-soft); cursor: pointer; transition: color 0.15s;
+}
+.tab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .tab:not(.active):hover { color: var(--warm); } }
+.tab:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.tab.active { background: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.5); transform: rotate(-3deg); }
+/* Sur les stats, aucune page de la collection n'est ouverte */
+body.vue-stats .tab.active { background: none; color: var(--ink-soft); box-shadow: none; transform: none; }
+/* Le nom, au survol ou au clavier */
+.tab-nom {
+  position: absolute; left: 50%; bottom: calc(100% + 14px); padding: 5px 10px 6px; border-radius: 6px; pointer-events: none;
+  background: var(--cyan); color: #10171c; box-shadow: 2px 3px 0 var(--profond); white-space: nowrap;
+  font: 700 11px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.12em;
+  transform: translateX(-50%) rotate(-2deg); opacity: 0; transition: opacity 0.12s;
+}
+.tab:focus-visible .tab-nom { opacity: 1; }
+@media (hover: hover) { .tab:hover .tab-nom { opacity: 1; } }
+/* Rien ne reste caché dessous : ni le pied de page, ni un message, ni
+   l'élément choisi au clavier */
+html { scroll-padding-bottom: 96px; }
+.app { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) {
+  .tabs { width: min(400px, calc(100vw - 28px)); }
+  .tab { flex: 1 1 0; width: auto; min-width: 48px; }
+  .tmdb-maj { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
 
 .search-input {
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 999px;
@@ -2694,7 +2676,7 @@ body.vue-stats .rubans-haut { display: none; }
 .filter-toggle:hover { background: var(--cyan); border-color: var(--cyan); color: #161f25; }
 .filter-toggle .badge { background: var(--hot); border-radius: 999px; }
 
-/* Zone 2 : réglages */
+/* Zone 3 : réglages */
 .filter-panel, #discover-header, #explorer-header {
   position: relative; margin: 30px 0 0; padding: 24px 16px 16px;
   background: rgba(36, 48, 56, 0.45); border: 1px solid rgba(54, 201, 255, 0.55); border-radius: 16px;
@@ -2725,7 +2707,7 @@ body.vue-stats .rubans-haut { display: none; }
   clip-path: inset(100% 0 0 0); animation: stats-glitch 3s steps(1) infinite;
 }
 
-/* ---------- Zone 3 : le bandeau de chaque page, comme celui des stats
+/* ---------- Zone 1 : le bandeau de chaque page, comme celui des stats
    (liquide, coordonnées, code-barres, autocollant qui tourne, étoile,
    cercles), avec sa couleur, son motif et sa chaîne (ch. 02 à 06) */
 .bandeau-page {
@@ -3063,7 +3045,7 @@ body.vue-stats .footer::before { display: none; }
   .ruban-haut { font-size: 11px; padding: 6px 0; }
   .ruban-haut-2 { top: 42px; }
   .grid { gap: 14px 12px; }
-  .filter-bar { padding: 12px 12px 10px; }
+  .filter-bar { margin-top: 24px; padding: 10px; }
   .filter-panel, #discover-header, #explorer-header { padding: 22px 12px 12px; }
   .bandeau-page { height: 220px; margin-top: 22px; }
   .bandeau-page .stats-hero-txt { left: 14px; right: 14px; bottom: 12px; }
