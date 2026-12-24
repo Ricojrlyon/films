@@ -13,7 +13,41 @@ RANGEMENT = '''(() => { const r = s => { const b = document.querySelector(s).get
   return { 'haut de page': r('.masthead'), barre: r('.filter-bar'), bandeau: r('#bandeau-page'), films: r('#grid') }; })()'''
 
 
+# Animations sans fin qui tournent : combien, et combien loin de l'écran (plus de
+# 400 px, bien au-delà de la marge de 100 px du site)
+SANS_FIN = '''(() => { const a = document.getAnimations().filter(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity);
+  const loin = a.filter(x => { const b = x.effect.target.closest('.rubans-haut, #bandeau-page, #stats-page > *, .footer'); if (!b) return false;
+    const r = b.getBoundingClientRect(); return !b.offsetParent && !r.height || r.bottom < -400 || r.top > innerHeight + 400; });
+  return [a.length, loin.length]; })()'''
+
+
+def rien_ne_bouge_hors_de_l_ecran(self):
+    self.ouvrir()
+    self.page.click('.nav-btn[data-page="stats"]')
+    self.page.wait_for_timeout(300)
+    # Les barres et anneaux grandissent une seule fois : jamais arrêtés en route
+    self.assertEqual(self.js('''document.getAnimations().filter(a => a.playState === "paused"
+      && a.effect.getComputedTiming().iterations !== Infinity).map(a => a.animationName)'''), [])
+    self.page.wait_for_timeout(900)
+    haut = self.js(SANS_FIN)
+    self.assertGreater(haut[0], 0, 'plus aucune animation en haut des stats')
+    self.assertEqual(haut[1], 0, 'animations hors de l\'écran, en haut des stats')
+    bandeau = '''document.querySelector("#stats-page .stats-hero").getAnimations({ subtree: true })
+      .filter(a => a.effect.getComputedTiming().iterations === Infinity).map(a => a.playState)'''
+    self.assertIn('running', self.js(bandeau))
+    self.js('window.scrollTo({ top: 3000, behavior: "instant" });0')
+    self.page.wait_for_timeout(500)
+    self.assertEqual(self.js(SANS_FIN)[1], 0, 'animations hors de l\'écran, au milieu des stats')
+    self.assertEqual(set(self.js(bandeau)), {'paused'}, 'le bandeau bouge encore')
+    self.js('window.scrollTo({ top: 0, behavior: "instant" });0')
+    self.page.wait_for_timeout(500)
+    self.assertEqual(set(self.js(bandeau)), {'running'}, 'le bandeau ne repart pas')
+
+
 class Performance(Banc):
+    def test_M51_rien_ne_bouge_hors_de_l_ecran(self):
+        rien_ne_bouge_hors_de_l_ecran(self)
+
     def test_P3_images_de_la_fiche_a_la_taille_affichee(self):
         self.ouvrir()
         self.page.click('.tab[data-view="vu"]')
@@ -65,6 +99,9 @@ class Performance(Banc):
 
 class PerformanceTelephone(Banc):
     largeur = 375
+
+    def test_M51_rien_ne_bouge_hors_de_l_ecran(self):
+        rien_ne_bouge_hors_de_l_ecran(self)
 
     def test_P5_la_page_ne_saute_pas_au_chargement(self):
         self.ctx.add_init_script(OBSERVATEUR)

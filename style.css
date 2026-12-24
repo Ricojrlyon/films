@@ -2595,6 +2595,13 @@ body.vue-stats { cursor: crosshair; }
    page géant. Les couleurs sont dans :root. */
 @counter-style trois-chiffres { system: extends decimal; pad: 3 "0"; }
 
+/* Bloc sorti de l'écran (brancherHabillage, app.js) : ses animations sans fin
+   attendent. Pas les barres ni les anneaux des stats, qui grandissent une seule
+   fois : arrêtés au départ, ils resteraient vides */
+.hors-ecran, .hors-ecran::before, .hors-ecran::after,
+.hors-ecran *:not(.bar-fill, .month-bar, .rating-bar, .anneau-arc),
+.hors-ecran *::before, .hors-ecran *::after { animation-play-state: paused !important; }
+
 /* ---------- Fond : grille fine, grain de film, bords assombris (partout) */
 body {
   background-image: linear-gradient(rgba(200, 255, 58, 0.035) 1px, transparent 1px),

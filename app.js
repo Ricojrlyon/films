@@ -6230,6 +6230,13 @@ function majHabillage() {
 function brancherHabillage() {
   new MutationObserver(majHabillage).observe(document.getElementById('grid'), { childList: true });
   document.getElementById('explorer-search').addEventListener('input', majHabillage);
+  // Un bloc sorti de l'écran s'arrête de bouger (.hors-ecran, style.css) et
+  // repart juste avant d'y revenir : les stats défilaient par à-coups sur
+  // téléphone, avec 26 animations sans fin, vues ou non
+  if (!('IntersectionObserver' in window)) return;
+  const guetteur = new IntersectionObserver(
+    vus => vus.forEach(v => v.target.classList.toggle('hors-ecran', !v.isIntersecting)), { rootMargin: '100px' });
+  document.querySelectorAll('.rubans-haut, #bandeau-page, #stats-page > *, .footer').forEach(b => guetteur.observe(b));
 }
 
 // ============================================================

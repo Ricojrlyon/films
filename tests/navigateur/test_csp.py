@@ -23,10 +23,9 @@ class Csp(Banc):
     def test_S6_styles_du_site_intacts(self):
         self.ouvrir()
         self.page.click('.nav-btn[data-page="stats"]')
-        self.page.wait_for_timeout(1200)
         # Barres des stats : leur longueur vient d'un attribut style="width:…"
-        largeur = self.js('document.querySelector(".bar-fill").getBoundingClientRect().width')
-        self.assertGreater(largeur, 10)
+        # (elles grandissent à l'ouverture : attendre, pas mesurer à heure fixe)
+        self.assertTrue(self.attendre(lambda: self.js('document.querySelector(".bar-fill").getBoundingClientRect().width') > 10), 'barre sans longueur')
         self.page.click('.nav-btn[data-page="collection"]')
         self.page.locator('#grid .card').first.click()
         self.page.wait_for_timeout(600)
