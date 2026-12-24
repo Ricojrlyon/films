@@ -6,6 +6,7 @@
 const DISCOVER_TRI_DEFAUT = { upcoming: 'release_date.asc', lyon: 'gouts' };
 // Mois et lieux de visionnage, partagés par les formulaires, les stats et la Reco
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const LIEUX = ['Cinéma', 'Stremio', 'Disque dur', 'Autre'];
 const JOUR_MS = 24 * 3600 * 1000;
 const optionsMois = () => MOIS_FR.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
@@ -25,9 +26,23 @@ const filtresVides = status => ({ status, search: '', ...Object.fromEntries(FILT
 // hommes), '' (inconnu). Même règle pour le filtre « réalisé par », la
 // section parité et le bilan de l'année.
 function genreReal(f) {
-  const g = (f.director_genders && f.director_genders.length) ? f.director_genders : [f.director_gender];
+  const g = genresDesReals(f);
   return g.includes(1) ? 'f' : g.every(x => x === 2) ? 'h' : '';
 }
+// Réals d'un film, et leurs genres TMDB dans le même ordre (fiches anciennes,
+// jamais complétées : le genre du premier seulement)
+const realsDe = f => (f.director || '').split(',').map(s => s.trim()).filter(Boolean);
+const genresDesReals = f => (f.director_genders && f.director_genders.length) ? f.director_genders : [f.director_gender];
+// Année de visionnage, « AAAA » ; null si elle manque ou pour « avant 2022 »
+const anneeVue = f => (/^\d{4}/.exec(f.user?.date_vue || '') || [null])[0];
+// Combien de fois chaque valeur : [[valeur, nombre], …], la plus fréquente
+// d'abord (à égalité, la première rencontrée), les vides écartées
+function compter(valeurs) {
+  const n = new Map();
+  for (const v of valeurs) if (v) n.set(v, (n.get(v) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]);
+}
+const pourcent = (k, n) => n ? Math.round(k * 100 / n) : 0;
 // Genre du premier rôle (premier nom du casting) : 'f', 'h' ou ''
 function genreRole(f) {
   const g = (f.cast_genders || [])[0];
@@ -229,8 +244,7 @@ function initFilters() {
 
   // fillSelect remet le DOM sur le placeholder : réappliquer les filtres actifs,
   // sinon les selects affichent « tous » alors que la liste reste filtrée
-  const selMap = { 'filter-genre': 'genre', 'filter-lieu': 'lieu', 'filter-decade': 'decade', 'filter-yearvu': 'yearvu', 'filter-country': 'country', 'filter-realpays': 'dirCountry' };
-  Object.entries(selMap).forEach(([id, key]) => {
+  FILTRES_LISTES.forEach(([id, key]) => {
     if (!state.filters[key]) return;
     const sel = document.getElementById(id);
     sel.value = String(state.filters[key]);
@@ -568,7 +582,7 @@ function buildCard(f) {
 }
 
 // ============================================================
-// VIEW MANAGEMENT (à voir / vus / discover / reco)
+// VIEW MANAGEMENT (une vue par icône du menu, et la filmographie)
 // ============================================================
 // Menu flottant : une seule icône allumée, celle de la page à l'écran
 // (aucune sur une filmographie)
@@ -709,7 +723,8 @@ const discoverEnCours = new Map(); // « clé de liste|nombre » -> lecture TMDB
 
 // Liste d'une catégorie : celle déjà lue, sinon une seule lecture TMDB par
 // liste (un second clic, un aller-retour d'onglet, une recherche pendant le
-// chargement attendent la même ; « à lyon » : ~330 appels TMDB)
+// chargement attendent la même ; « à lyon » : des centaines d'appels TMDB la
+// première fois)
 function lireCategorie(category, onProgress) {
   const cacheKey = discoverCacheKey(category);
   if (state.discoverCache[cacheKey]) return Promise.resolve(state.discoverCache[cacheKey]);
@@ -1355,7 +1370,6 @@ async function resolveDirector(id, tmdbId) {
   if (reals) directorCache.set(id, dir);
   return dir || provisionalDirector(id);
 }
-// Remplir/latiniser les réalisateurs des cartes affichées (concurrence bornée).
 // ---- Titre latin des cartes/fiches ----
 // Un titre en écriture non latine (chinois, japonais…) est remplacé par le
 // titre anglais fourni par TMDB (ex. 年会不能停 ! -> Johnny Keep Walking!),
@@ -1646,8 +1660,6 @@ function grilleErreur(e) {
   return `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--red);">${escapeHtml(messageErreur(e))}</div>`;
 }
 
-// Fetch TMDB tolérant : null en cas d'échec, nouvel essai sur 429 — le calcul
-// fait des centaines d'appels, un 429 avalé en silence tronquerait le pool.
 // fetch vers TMDB, avec nouvel essai (1 s, puis 2 s) après un refus « trop de
 // requêtes » (429) : plusieurs files d'appels tournent en même temps (cartes,
 // Découvrir, profils) et TMDB borne le débit. Même réponse que fetch sinon.
@@ -1660,6 +1672,8 @@ async function tmdbFetch(url) {
   }
 }
 
+// Le contenu d'une réponse TMDB, null en cas d'échec : la Reco fait des
+// centaines d'appels, l'un d'eux peut manquer (mais un 429 est réessayé)
 async function tmdbJson(url) {
   for (let attempt = 0; attempt < 3; attempt++) {
     let r;
@@ -1953,7 +1967,7 @@ async function classerSelonGouts(items, onProgress) {
 }
 
 // ---- Cinémas de Lyon ----
-// cinemas_lyon.json, déposé chaque nuit par le robot
+// cinemas_lyon.json, déposé chaque nuit et le mardi soir par le robot
 // .github/workflows/cinemas-lyon.yml : le programme des 7 prochains jours de
 // dix salles (séances AlloCiné), chaque film retrouvé chez TMDB quand il
 // existe. Séance : [« AAAA-MM-JJTHH:MM », « VO » | « VF » | « »].
@@ -2628,10 +2642,9 @@ function offresHtml(fr) {
 // ============================================================
 // STATS PAGE RENDER
 // ============================================================
-// Stats différées : 13 graphiques recalculés au boot et après chaque save
-// alors que la page stats est souvent cachée. On ne rend que si elle est
-// visible ; sinon on marque « à refaire » et le rendu part au prochain
-// showPage('stats').
+// Stats différées : tout y est recalculé au démarrage et après chaque
+// enregistrement, alors que la page est souvent cachée. On ne la dessine que si
+// elle est visible ; sinon elle est marquée « à refaire », pour showPage('stats').
 let statsDirty = true;
 function refreshStats() {
   if (document.getElementById('stats-page').classList.contains('active')) {
@@ -2642,23 +2655,43 @@ function refreshStats() {
   }
 }
 
+// Chiffres clés d'une liste de films vus (tous, ou ceux d'une année). La note
+// est une moyenne sur 10 (null sans film noté) : les crans ne sont pas
+// équidistants (2/4/6/8/9,5/10), moyenner leurs numéros ne voudrait rien dire.
+function mesuresDe(films) {
+  const notes = films.filter(f => f.user.rating);
+  const minutes = films.reduce((s, f) => s + (f.runtime || 0), 0);
+  return {
+    films: films.length, minutes, heures: Math.round(minutes / 60), notes: notes.length,
+    note: notes.length ? notes.reduce((s, f) => s + ratingOutOf10(f.user.rating), 0) / notes.length : null,
+    coeurs: films.filter(f => f.user.favorite).length,
+    cine: pourcent(films.filter(f => f.user.lieu === 'Cinéma').length, films.length),
+    femmes: pourcent(films.filter(f => genreReal(f) === 'f').length, films.length),
+  };
+}
+// Ce qu'un clic ouvrira : les vus, avec ces filtres (goToVusWithFilters)
+const dataGo = filtres => `data-go="${escapeHtml(JSON.stringify(filtres))}"`;
+// Une ligne de graphe en barres : libellé et valeur (HTML déjà échappé),
+// longueur en %. cls, barre : classes de la ligne et de la barre ; attrs : attributs.
+function ligneBarre(libelle, longueur, valeur, { cls = '', barre = '', attrs = '' } = {}) {
+  return `
+    <div class="bar-row${cls && ' ' + cls}"${attrs && ' ' + attrs}>
+      <div class="bar-label">${libelle}</div>
+      <div class="bar-track"><div class="bar-fill${barre && ' ' + barre}" style="width:${longueur.toFixed(1)}%"></div></div>
+      <div class="bar-value">${valeur}</div>
+    </div>`;
+}
+// Un classement en barres : [[nom, nombre], …], le premier donne l'échelle
+const barres = (tops, libelle = escapeHtml) => tops.map(([nom, n]) => ligneBarre(libelle(nom), n / tops[0][1] * 100, n)).join('');
+
 function renderStats() {
   const films = state.films;
   const vus = films.filter(f => f.user?.statut === 'vu');
 
-  // Total minutes (only for "vu", with known runtime)
-  const totalMin = vus.reduce((s, f) => s + (f.runtime || 0), 0);
-  const totalHours = Math.round(totalMin / 60);
-  const totalDays = virgule(totalMin / (60 * 24));
-
-  // Average rating (excluding null)
-  const rated = vus.filter(f => f.user?.rating);
-  // Moyenne sur l'échelle /10 : les crans ne sont pas équidistants
-  // (2/4/6/8/9,5/10), moyenner les numéros de cran ne voudrait rien dire.
-  const avgRating = rated.length ? (rated.reduce((s, f) => s + ratingOutOf10(f.user.rating), 0) / rated.length) : 0;
-
-  // Favorites — vus uniquement, cohérent avec le libellé « % des vus » de la carte
-  const favorites = vus.filter(f => f.user?.favorite).length;
+  // Les mêmes mesures pour tout ce qui est vu et pour l'année en cours
+  const CY = String(new Date().getFullYear());
+  const vusThisYear = vus.filter(f => anneeVue(f) === CY);
+  const tout = mesuresDe(vus), cette = mesuresDe(vusThisYear);
 
   // Films per year, find peak year
   const perYear = new Map();
@@ -2678,44 +2711,23 @@ function renderStats() {
   const avgPerYear = fullYears.length
     ? Math.round(fullYears.reduce((s, [, c]) => s + c, 0) / fullYears.length)
     : 0;
-  // Distinct directors
-  const directors = new Set();
-  for (const f of vus) {
-    if (f.director) {
-      // Some directors are stored as "A, B" for TV — split
-      f.director.split(',').forEach(d => directors.add(d.trim()));
-    }
-  }
+  const nbReals = films => new Set(films.flatMap(realsDe)).size;
 
-  // ── Current-year stats ─────────────────────────────────────
-  const CY = String(new Date().getFullYear()); // e.g. "2026"
-  const vusThisYear = vus.filter(f => (f.user?.date_vue || '').startsWith(CY));
-  const cyHours = Math.round(vusThisYear.reduce((s, f) => s + (f.runtime || 0), 0) / 60);
-  const cyRated = vusThisYear.filter(f => f.user?.rating);
-  const cyAvgRating = cyRated.length
-    ? (cyRated.reduce((s, f) => s + ratingOutOf10(f.user.rating), 0) / cyRated.length)
-    : 0;
-  const cyFavorites = vusThisYear.filter(f => f.user?.favorite).length;
-  // Même règle que le compteur global : séparer les duos « A, B » (séries)
-  const cyDirs = new Set();
-  for (const f of vusThisYear) {
-    if (f.director) f.director.split(',').forEach(d => cyDirs.add(d.trim()));
-  }
-
-  // Haut de la page : nombre de films vus, et bandeau qui défile (deux fois le
-  // même texte : il boucle sans à-coup en glissant de la moitié de sa longueur)
+  // Haut de la page : nombre de films vus, et bandeau qui défile (le même
+  // texte répété : il boucle sans à-coup en glissant de la moitié de sa longueur)
   const plusAncien = [...perYear.keys()].filter(y => y.startsWith('avant ')).sort()[0];
   document.getElementById('stats-hero-nombre').textContent = vus.length;
   document.getElementById('stats-hero-sous').textContent = `film${vus.length > 1 ? 's' : ''} vus${plusAncien ? ' · depuis ' + plusAncien : ''}`;
-  const genreTete = (() => { const c = new Map(); vus.forEach(f => (f.genres || []).forEach(g => c.set(g, (c.get(g) || 0) + 1))); return [...c].sort((a, b) => b[1] - a[1])[0]; })();
-  const morceaux = [`${vus.length} films vus`, `${totalHours.toLocaleString('fr-FR')} heures`, `${avgRating.toFixed(1).replace('.', ',')} / 10`,
-    `${favorites} coups de cœur`, `${directors.size} réals`, genreTete ? `${genreTete[0]} en tête` : '', `${vusThisYear.length} films en ${CY}`].filter(Boolean);
+  const genreTete = compter(vus.flatMap(f => f.genres || []))[0];
+  const heures = tout.heures.toLocaleString('fr-FR');
+  const morceaux = [`${vus.length} films vus`, `${heures} heures`, `${virgule(tout.note || 0)} / 10`,
+    `${tout.coeurs} coups de cœur`, `${nbReals(vus)} réals`, genreTete ? `${genreTete[0]} en tête` : '', `${vusThisYear.length} films en ${CY}`].filter(Boolean);
   // (quatre fois : la moitié qui défile dépasse la largeur d'un grand écran)
   document.getElementById('stats-ticker').textContent = (morceaux.join(' ✦ ') + ' ✦ ').repeat(4);
   document.getElementById('stats-ticker-2').textContent = `★ stats ★ ton année ★ cinéma ★ ${vusThisYear.length} films en ${CY} `.repeat(10);
   document.getElementById('stats-hero-nombre').dataset.t = vus.length;
   document.getElementById('stats-auto-n').textContent = vus.length;
-  document.getElementById('stats-auto-cercle').textContent = `★ ${vus.length} films vus ★ ${totalHours.toLocaleString('fr-FR')} heures de cinéma `.repeat(2);
+  document.getElementById('stats-auto-cercle').textContent = `★ ${vus.length} films vus ★ ${heures} heures de cinéma `.repeat(2);
   // Étoile « record » : l'année de visionnage la plus chargée
   const anneeRecord = [...perYear.entries()].filter(([y]) => /^\d{4}$/.test(y)).sort((a, b) => b[1] - a[1])[0];
   document.getElementById('stats-etoile-an').textContent = anneeRecord ? anneeRecord[0] : '';
@@ -2723,15 +2735,14 @@ function renderStats() {
   // Cartes chiffrées : deux boutons côte à côte (pas l'un dans l'autre) ; le
   // chiffre ouvre les vus correspondants, la ligne de l'année en cours ceux de
   // cette année
-  const goCarte = filtres => `data-go="${escapeHtml(JSON.stringify(filtres))}"`;
   const carteStat = (cls, label, valeur, detail, filtres, annee) => `
     <div class="stat-card stat-card-split ${cls}">
-      <button class="stat-card-main" ${goCarte(filtres)} title="voir ces films">
+      <button class="stat-card-main" ${dataGo(filtres)} title="voir ces films">
         <span class="stat-card-label">${label}</span>
         <span class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</span>
         <span class="stat-card-detail">${detail}</span>
       </button>
-      ${annee == null ? '' : `<button class="stat-card-year" ${goCarte({ ...filtres, yearvu: CY })} title="voir les films vus en ${CY}">
+      ${annee == null ? '' : `<button class="stat-card-year" ${dataGo({ ...filtres, yearvu: CY })} title="voir les films vus en ${CY}">
         <span class="stat-card-year-label">${CY}</span>
         <span class="stat-card-year-value">${annee}</span>
       </button>`}
@@ -2739,12 +2750,12 @@ function renderStats() {
   const coeurs = { ratings: [RATING_FAV] };
   document.getElementById('stats-numbers').innerHTML = [
     carteStat('', 'films vus', vus.length, `${films.length - vus.length} à voir`, {}, vusThisYear.length),
-    carteStat('accent', 'temps cumulé', totalHours.toLocaleString('fr-FR') + 'h', `soit ${totalDays} jours`, {}, cyHours + 'h'),
-    carteStat('', 'note moyenne', avgRating.toFixed(1).replace('.', ',') + '<span style="font-size:0.5em; color: var(--ink-mute)">/10</span>',
-      `sur ${rated.length} films notés`, {}, cyRated.length ? cyAvgRating.toFixed(1).replace('.', ',') + '/10' : null),
-    carteStat('hot', 'coups de cœur', favorites, `${(favorites * 100 / Math.max(1, vus.length)).toFixed(0)}% des vus`, coeurs, cyFavorites),
+    carteStat('accent', 'temps cumulé', heures + 'h', `soit ${virgule(tout.minutes / (60 * 24))} jours`, {}, cette.heures + 'h'),
+    carteStat('', 'note moyenne', virgule(tout.note || 0) + '<span style="font-size:0.5em; color: var(--ink-mute)">/10</span>',
+      `sur ${tout.notes} films notés`, {}, cette.notes ? virgule(cette.note) + '/10' : null),
+    carteStat('hot', 'coups de cœur', tout.coeurs, `${(tout.coeurs * 100 / Math.max(1, vus.length)).toFixed(0)}% des vus`, coeurs, cette.coeurs),
     carteStat('', 'films par an', avgPerYear, 'moyenne (années complètes)', {}, vusThisYear.length + ' vus'),
-    carteStat('', 'réalisateurs', directors.size, 'distincts', {}, cyDirs.size + ' distincts'),
+    carteStat('', 'réalisateurs', nbReals(vus), 'distincts', {}, nbReals(vusThisYear) + ' distincts'),
   ].join('');
   document.querySelectorAll('#stats-numbers [data-go]').forEach(b =>
     b.addEventListener('click', () => goToVusWithFilters(JSON.parse(b.dataset.go))));
@@ -2768,8 +2779,9 @@ function renderStats() {
 // ---- Bilan de l'année ----
 // Une année de visionnage au choix (les films « avant 2022 » n'ont pas
 // d'année) : chiffres clés comparés à l'année d'avant, temps forts, top 5, flop 5.
-// Tout vient de films.json, sans appel TMDB. Les chiffres et temps forts
-// cliquables mènent aux vus filtrés (goToVusWithFilters), les films à leur fiche.
+// Mêmes chiffres que « ton année en films » (donneesAnnee), sans appel TMDB. Les
+// chiffres et temps forts cliquables mènent aux vus filtrés (goToVusWithFilters),
+// les films à leur fiche.
 let yearReviewYear = null;
 // Le mois de visionnage manque à trop de films (47 sur 49 en 2022) : ni moyenne
 // par mois, ni « mois le plus chargé », qui ne parleraient que de quelques-uns
@@ -2781,7 +2793,6 @@ function renderYearReview() {
   const root = document.getElementById('year-review');
   if (!yearsEl || !root) return;
   const vus = state.films.filter(f => f.user?.statut === 'vu');
-  const anneeVue = f => /^\d{4}/.test(f.user.date_vue || '') ? f.user.date_vue.slice(0, 4) : null;
   const annees = [...new Set(vus.map(anneeVue).filter(Boolean))].sort().reverse();
   if (!annees.length) {
     yearsEl.innerHTML = '';
@@ -2797,81 +2808,56 @@ function renderYearReview() {
     renderYearReview();
   }));
 
-  const MOIS = MOIS_FR;
-  const reals = f => (f.director || '').split(',').map(s => s.trim()).filter(Boolean);
-  const genresReal = f => (f.director_genders && f.director_genders.length) ? f.director_genders : [f.director_gender];
-  const de = y => vus.filter(f => anneeVue(f) === y);
-  const fs = de(Y);
+  const d = donneesAnnee(vus, Y), fs = d.liste, enCours = d.enCours;
   const prevY = String(+Y - 1);
-  const prev = annees.includes(prevY) ? de(prevY) : null;
-  const pct = (k, n) => n ? Math.round(k * 100 / n) : 0;
-  const mesures = list => {
-    const notes = list.filter(f => f.user.rating);
-    return {
-      films: list.length,
-      heures: Math.round(list.reduce((s, f) => s + (f.runtime || 0), 0) / 60),
-      note: notes.length ? notes.reduce((s, f) => s + ratingOutOf10(f.user.rating), 0) / notes.length : null,
-      coeurs: list.filter(f => f.user.favorite).length,
-      cine: pct(list.filter(f => f.user.lieu === 'Cinéma').length, list.length),
-      femmes: pct(list.filter(f => genreReal(f) === 'f').length, list.length),
-    };
-  };
-  const enCours = Y === String(new Date().getFullYear());
+  const prev = annees.includes(prevY) ? vus.filter(f => anneeVue(f) === prevY) : null;
   // Année en cours : les nombres (films, heures, coups de cœur) se comparent à
   // l'année d'avant à la même date (mois connus seulement) ; les taux et la
   // note moyenne, à l'année d'avant entière
   const moisCourant = new Date().getMonth() + 1;
   const prevMemeDate = prev && enCours
-    ? prev.filter(f => /^\d{4}-\d{2}$/.test(f.user.date_vue) && +f.user.date_vue.slice(5, 7) <= moisCourant)
+    ? prev.filter(f => avecMois(f) && +f.user.date_vue.slice(5, 7) <= moisCourant)
     : prev;
-  const m = mesures(fs), p = prev && mesures(prev), pDate = prev && mesures(prevMemeDate);
+  const p = prev && mesuresDe(prev), pDate = prev && mesuresDe(prevMemeDate);
   // Écart avec l'année d'avant, sous chaque chiffre
   const evo = (cle, unite, decimales = 0, nombre = false) => {
     const base = nombre ? pDate : p;
-    if (!base || m[cle] == null || base[cle] == null) return '';
-    const d = +(m[cle] - base[cle]).toFixed(decimales);
-    const txt = d > 0 ? '▲ +' + d.toLocaleString('fr-FR') : d < 0 ? '▼ ' + d.toLocaleString('fr-FR') : '= ';
-    return `<span class="stat-card-detail">${txt}${d ? unite : ''} vs ${prevY}${nombre && enCours ? ' à cette date' : ''}</span>`;
+    if (!base || d[cle] == null || base[cle] == null) return '';
+    const ecart = +(d[cle] - base[cle]).toFixed(decimales);
+    const txt = ecart > 0 ? '▲ +' + ecart.toLocaleString('fr-FR') : ecart < 0 ? '▼ ' + ecart.toLocaleString('fr-FR') : '= ';
+    return `<span class="stat-card-detail">${txt}${ecart ? unite : ''} vs ${prevY}${nombre && enCours ? ' à cette date' : ''}</span>`;
   };
-  const go = filtres => `data-go="${escapeHtml(JSON.stringify(filtres))}"`;
   const carte = (label, valeur, detail, filtres, cls = '') => filtres
-    ? `<button class="stat-card stat-card-clickable ${cls}" ${go(filtres)} title="voir ces films">
+    ? `<button class="stat-card stat-card-clickable ${cls}" ${dataGo(filtres)} title="voir ces films">
          <span class="stat-card-label">${label}</span><span class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</span>${detail}</button>`
     : `<div class="stat-card ${cls}"><div class="stat-card-label">${label}</div><div class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</div>${detail}</div>`;
   const cartes = [
-    carte('films vus', m.films, evo('films', '', 0, true), { yearvu: Y }),
-    carte('heures', m.heures + 'h', evo('heures', 'h', 0, true), { yearvu: Y }, 'accent'),
-    carte('note moyenne', m.note == null ? '<span style="font-size:0.5em; color: var(--ink-mute)">aucune note</span>' : m.note.toFixed(1).replace('.', ',') + '<span style="font-size:0.5em; color: var(--ink-mute)">/10</span>', evo('note', '', 1), { yearvu: Y }),
-    carte('coups de cœur', m.coeurs, evo('coeurs', '', 0, true), m.coeurs ? { yearvu: Y, ratings: [RATING_FAV] } : null, 'hot'),
-    carte('au cinéma', m.cine + ' %', evo('cine', ' pts'), { yearvu: Y, lieu: 'Cinéma' }),
-    carte('réalisés par une femme', m.femmes + ' %', evo('femmes', ' pts'), { yearvu: Y, realGenre: 'f' }),
+    carte('films vus', d.films, evo('films', '', 0, true), { yearvu: Y }),
+    carte('heures', d.heures + 'h', evo('heures', 'h', 0, true), { yearvu: Y }, 'accent'),
+    carte('note moyenne', d.note == null ? '<span style="font-size:0.5em; color: var(--ink-mute)">aucune note</span>' : virgule(d.note) + '<span style="font-size:0.5em; color: var(--ink-mute)">/10</span>', evo('note', '', 1), { yearvu: Y }),
+    carte('coups de cœur', d.coeurs, evo('coeurs', '', 0, true), d.coeurs ? { yearvu: Y, ratings: [RATING_FAV] } : null, 'hot'),
+    carte('au cinéma', d.cine + ' %', evo('cine', ' pts'), { yearvu: Y, lieu: 'Cinéma' }),
+    carte('réalisés par une femme', d.femmes + ' %', evo('femmes', ' pts'), { yearvu: Y, realGenre: 'f' }),
   ].join('');
 
   // Temps forts
-  const compte = valeurs => { const c = new Map(); valeurs.forEach(v => v && c.set(v, (c.get(v) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]); };
   const fait = (label, valeur, filtres, detail = '') => filtres
-    ? `<button class="yr-fact" ${go(filtres)}><span class="yr-fact-label">${label}</span><span class="yr-fact-value">${valeur}</span>${detail ? `<span class="yr-fact-detail">${detail}</span>` : ''}</button>`
+    ? `<button class="yr-fact" ${dataGo(filtres)}><span class="yr-fact-label">${label}</span><span class="yr-fact-value">${valeur}</span>${detail ? `<span class="yr-fact-detail">${detail}</span>` : ''}</button>`
     : `<div class="yr-fact"><div class="yr-fact-label">${label}</div><div class="yr-fact-value">${valeur}</div>${detail ? `<div class="yr-fact-detail">${detail}</div>` : ''}</div>`;
   const filmFait = (label, f, valeur) =>
     `<button class="yr-fact" data-film-id="${escapeHtml(f.id)}"><span class="yr-fact-label">${label}</span><span class="yr-fact-value">${escapeHtml(displayTitle(f.id, f.title))}</span><span class="yr-fact-detail">${valeur}</span></button>`;
   const faits = [];
-  const mois = compte(fs.map(f => /^\d{4}-\d{2}$/.test(f.user.date_vue) ? f.user.date_vue.slice(5, 7) : null));
   if (!moisFiables(fs)) faits.push(fait('mois le plus chargé', 'inconnu', null, `${fs.filter(f => !avecMois(f)).length} films sur ${fs.length} sans leur mois`));
-  else if (mois.length) faits.push(fait('mois le plus chargé', `${MOIS[+mois[0][0] - 1]} · ${mois[0][1]} films`, { yearvu: Y, mois: mois[0][0] }));
-  const nouveaux = fs.filter(f => String(f.year) === Y).length;
-  faits.push(fait(`sortis en ${Y}`, `${nouveaux} films`, null, `${fs.length - nouveaux} plus anciens (rattrapages)`));
-  const avant = new Set(vus.filter(f => (f.user.date_vue || '').startsWith('before-') || (anneeVue(f) && anneeVue(f) < Y)).flatMap(reals));
-  const decouverts = new Map();
-  for (const f of fs) reals(f).forEach((n, i) => { if (!avant.has(n) && !decouverts.has(n)) decouverts.set(n, genresReal(f)[i]); });
-  const decouvertes = [...decouverts.values()].filter(g => g === 1).length;
-  faits.push(fait('réal découvert·es', `${decouverts.size}`, null, `vu·es pour la première fois, dont ${decouvertes} réalisatrice${decouvertes > 1 ? 's' : ''}`));
-  const genre = compte(fs.flatMap(f => f.genres || []))[0];
+  else if (d.moisTop >= 0) faits.push(fait('mois le plus chargé', `${MOIS_FR[d.moisTop]} · ${d.moisMax} films`, { yearvu: Y, mois: String(d.moisTop + 1).padStart(2, '0') }));
+  faits.push(fait(`sortis en ${Y}`, `${d.nouveautes} films`, null, `${d.films - d.nouveautes} plus anciens (rattrapages)`));
+  const decouvertes = d.realisatricesDecouvertes;
+  faits.push(fait('réal découvert·es', `${d.realsDecouverts}`, null, `vu·es pour la première fois, dont ${decouvertes} réalisatrice${decouvertes > 1 ? 's' : ''}`));
+  const genre = d.genres[0];
   if (genre) faits.push(fait('genre le plus vu', `${escapeHtml(genre[0])} · ${genre[1]} films`, { yearvu: Y, genre: genre[0] }));
-  const paysDe = f => [...new Set((f.country || '').split(' · ').map(c => countryFr(c.trim())).filter(Boolean))];
-  const pays = compte(fs.flatMap(paysDe))[0];
+  const pays = compter(fs.flatMap(paysDeProduction))[0];
   if (pays) faits.push(fait('pays le plus vu', `${escapeHtml(pays[0])} · ${pays[1]} films`, { yearvu: Y, country: pays[0] }));
   // Plusieurs cibles dans un même temps fort (lieux, ex aequo, pays) : un bouton chacune
-  const lien = (texte, filtres) => `<button class="yr-lien" ${go(filtres)} title="voir ces films">${texte}</button>`;
+  const lien = (texte, filtres) => `<button class="yr-lien" ${dataGo(filtres)} title="voir ces films">${texte}</button>`;
   // Liste de boutons séparés par des virgules : chaque virgule reste collée à
   // son nom (sinon elle pouvait commencer la ligne suivante)
   const liens = items => items.map(([texte, filtres], i) =>
@@ -2884,16 +2870,11 @@ function renderYearReview() {
   // Pour chacune, les pays qu'aucun film vu avant cette année ne comptait
   // (« avant 2022 » compris), 8 nommés au plus, chacun cliquable : les films
   // de l'année venus de ce pays (filtres « pays du film », « pays du·de la réal »).
-  const deja = new Set(vus.filter(f => (f.user.date_vue || '').startsWith('before-') || (anneeVue(f) && anneeVue(f) < Y)));
-  const tour = (paysDeFilm, cle) => {
-    const annee = new Set(fs.flatMap(paysDeFilm));
-    const avant = new Set([...deja].flatMap(paysDeFilm));
-    const nouveaux = [...annee].filter(c => !avant.has(c)).sort((a, b) => a.localeCompare(b, 'fr'));
+  const tour = ({ n, nouveaux }, cle) => {
     const reste = nouveaux.length > 8 ? ` et ${nouveaux.length - 8} autre${nouveaux.length - 8 > 1 ? 's' : ''}` : '';
-    return { n: annee.size, nouveaux: nouveaux.length ? liens(nouveaux.slice(0, 8).map(c => [escapeHtml(c), { yearvu: Y, [cle]: c }])) + reste : '' };
+    return { n, nouveaux: nouveaux.length ? liens(nouveaux.slice(0, 8).map(c => [escapeHtml(c), { yearvu: Y, [cle]: c }])) + reste : '' };
   };
-  const prod = tour(paysDe, 'country');
-  const nes = tour(f => [...new Set(dirCountriesOf(f))], 'dirCountry');
+  const prod = tour(d.production, 'country'), nes = tour(d.naissance, 'dirCountry');
   if (prod.n || nes.n) {
     const sansNaissance = fs.filter(f => f.director && !dirCountriesOf(f).length).length;
     const ligne = texte => `<span class="yr-fact-ligne">${texte}</span>`;
@@ -2902,7 +2883,7 @@ function renderYearReview() {
       ligne(nes.nouveaux ? `nouveaux pour les réals : ${nes.nouveaux}` : 'aucun nouveau pays de naissance') +
       (sansNaissance ? ligne(`naissance inconnue pour ${sansNaissance} film${sansNaissance > 1 ? 's' : ''}`) : '')));
   }
-  const acteurs = compte(fs.flatMap(f => f.cast || [])).filter(([, n]) => n >= 2);
+  const acteurs = d.acteurs;
   if (acteurs.length) {
     const ex = acteurs.filter(([, n]) => n === acteurs[0][1]).slice(0, 2).map(([nom]) => nom);
     faits.push(ex.length === 1
@@ -2917,14 +2898,11 @@ function renderYearReview() {
   const long = fs.filter(f => f.runtime).sort((a, b) => b.runtime - a.runtime)[0];
   if (long) faits.push(filmFait('le plus long', long, `${Math.floor(long.runtime / 60)} h ${String(long.runtime % 60).padStart(2, '0')}`));
 
-  // Top 5 : note, puis moyenne TMDB pour départager
-  const notes = fs.filter(f => f.user.rating);
-  const top = [...notes].sort((a, b) => (b.user.rating - a.user.rating) || ((b.tmdb_rating || 0) - (a.tmdb_rating || 0))).slice(0, 5);
   // Flop 5 : les moins bien notés, la moins bonne moyenne TMDB d'abord à note
   // égale ; jamais un film du top (une année de moins de 10 films notés a un
   // flop plus court, et pas de flop sous 6 films notés)
-  const dansTop = new Set(top);
-  const flop = notes.filter(f => !dansTop.has(f))
+  const top = d.top;
+  const flop = fs.filter(f => f.user.rating && !top.includes(f))
     .sort((a, b) => (a.user.rating - b.user.rating) || ((a.tmdb_rating || 0) - (b.tmdb_rating || 0))).slice(0, 5);
   const carteFilm = f => `
     <div class="year-best-film" data-film-id="${escapeHtml(f.id)}" role="button" tabindex="0">
@@ -2937,7 +2915,7 @@ function renderYearReview() {
 
   root.innerHTML = `
     <button class="annee-ouvrir" id="annee-ouvrir"><span class="annee-ouvrir-play" aria-hidden="true">▶</span>ton année ${Y} en films<small>${fs.length} films</small></button>
-    ${enCours ? `<div class="year-review-note">année en cours, jusqu'à ${MOIS[new Date().getMonth()]}</div>` : ''}
+    ${enCours ? `<div class="year-review-note">année en cours, jusqu'à ${MOIS_FR[new Date().getMonth()]}</div>` : ''}
     <div class="stats-numbers year-review-numbers">${cartes}</div>
     <div class="year-review-facts">${faits.join('')}</div>
     ${top.length ? `<div class="modal-section-label">top ${top.length} de ${Y}</div><div class="year-review-top">${topHtml}</div>` : ''}
@@ -3057,11 +3035,8 @@ function renderMonthsChart() {
   if (!svg.dataset.wired) { svg.dataset.wired = '1'; svg.addEventListener('mouseleave', () => tooltip.style.opacity = '0'); }
 
   function showMonthTip(r) {
-    const key = r.dataset.key;
     const count = r.dataset.count;
-    const [y, m] = key.split('-');
-    const names = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-    tooltip.innerHTML = `<strong>${count}</strong> film${count > 1 ? 's' : ''} <span>· ${names[parseInt(m, 10) - 1]} ${y}</span>`;
+    tooltip.innerHTML = `<strong>${count}</strong> film${count > 1 ? 's' : ''} <span>· ${prettyMonth(r.dataset.key)}</span>`;
     tooltip.style.opacity = '1';
   }
 
@@ -3107,21 +3082,13 @@ window.addEventListener('resize', () => {
 
 function renderHeatmap() {
   // Top N most-frequent genres × ratings 1..6
-  const genreCounts = new Map();
-  for (const f of state.films) {
-    if (f.user?.statut !== 'vu') continue; // stats : films vus seulement
-    for (const g of (f.genres || [])) genreCounts.set(g, (genreCounts.get(g) || 0) + 1);
-  }
-  const topGenres = [...genreCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([g]) => g);
+  const vus = state.films.filter(f => f.user?.statut === 'vu');
+  const topGenres = compter(vus.flatMap(f => f.genres || [])).slice(0, 10).map(([g]) => g);
 
   // Matrice : ligne = genre, colonnes = 1★ … 5★ puis ❤
   const matrix = topGenres.map(g => {
     const row = new Array(RATING_FAV).fill(0);
-    for (const f of state.films) {
-      if (f.user?.statut !== 'vu' || !f.user?.rating) continue;
-      if (!(f.genres || []).includes(g)) continue;
-      row[f.user.rating - 1]++;
-    }
+    for (const f of vus) if (f.user.rating && (f.genres || []).includes(g)) row[f.user.rating - 1]++;
     return { genre: g, row };
   });
 
@@ -3177,14 +3144,8 @@ const paysDeNaissance = f => [...new Set(dirCountriesOf(f))];
 // 2026-12-24) : le nombre affiché est celui des films que le clic ouvre, comme
 // dans le bilan de l'année. Le total dépasse donc le nombre de films vus.
 function comptePays(films, paysDuFilm) {
-  const compte = new Map();
-  let n = 0;
-  for (const f of films) {
-    const pays = paysDuFilm(f);
-    if (pays.length) n++;
-    for (const p of pays) compte.set(p, (compte.get(p) || 0) + 1);
-  }
-  return { n, pays: [...compte].sort((a, b) => b[1] - a[1]) };
+  const pays = films.map(paysDuFilm);
+  return { n: pays.filter(p => p.length).length, pays: compter(pays.flat()) };
 }
 
 function renderPaysChart(id, paysDuFilm, mention) {
@@ -3193,13 +3154,7 @@ function renderPaysChart(id, paysDuFilm, mention) {
   const vus = state.films.filter(f => f.user?.statut === 'vu');
   const { n, pays } = comptePays(vus, paysDuFilm);
   document.getElementById(id + '-coverage').textContent = `${n < vus.length ? `${n} / ${vus.length} films vus` : `${n} films vus`} · ${mention}`;
-  const max = pays.length ? pays[0][1] : 1;
-  root.innerHTML = pays.slice(0, 10).map(([nom, c]) => `
-    <div class="bar-row">
-      <div class="bar-label">${escapeHtml(nom)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
-      <div class="bar-value">${c}</div>
-    </div>`).join('') || '<div style="color: var(--ink-mute); font-style: italic;">aucun pays connu pour le moment.</div>';
+  root.innerHTML = barres(pays.slice(0, 10)) || '<div style="color: var(--ink-mute); font-style: italic;">aucun pays connu pour le moment.</div>';
 }
 
 // Couleur d'une case « genre × note » (page stats, style signal) : du fond des
@@ -3227,10 +3182,10 @@ function heatmapTexte(intensity, isFav) {
   return sombre >= clair ? '#161f25' : '#e7dfbe';
 }
 
+// « AAAA-MM » -> « sept. 2026 »
 function prettyMonth(yyyymm) {
   const [y, m] = yyyymm.split('-');
-  const names = ['jan', 'fév', 'mar', 'avr', 'mai', 'juin', 'juil', 'aoû', 'sep', 'oct', 'nov', 'déc'];
-  return names[parseInt(m, 10) - 1] + ' ' + y;
+  return MOIS_COURT[+m - 1] + ' ' + y;
 }
 
 function renderRatingDist() {
@@ -3264,81 +3219,41 @@ function renderRatingDist() {
 
 function renderGenreChart() {
   // Films vus uniquement : le compte doit correspondre au clic (qui filtre les vus)
-  const counts = new Map();
-  for (const f of state.films) {
-    if (f.user?.statut !== 'vu') continue;
-    for (const g of (f.genres || [])) counts.set(g, (counts.get(g) || 0) + 1);
-  }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const max = sorted.length ? sorted[0][1] : 1;
-  const root = document.getElementById('genre-chart');
-  root.innerHTML = sorted.map(([g, c]) => `
-    <div class="bar-row">
-      <div class="bar-label">${escapeHtml(g)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
-      <div class="bar-value">${c}</div>
-    </div>`).join('');
+  const vus = state.films.filter(f => f.user?.statut === 'vu');
+  document.getElementById('genre-chart').innerHTML = barres(compter(vus.flatMap(f => f.genres || [])).slice(0, 10));
 }
 
-function renderDirectorChart() {
-  const mCounts = new Map(), fCounts = new Map();
-  for (const f of state.films) {
-    // Films vus seulement, comme les autres stats (et comme le clic sur la barre)
-    if (f.user?.statut !== 'vu' || !f.director) continue;
-    // Compter CHAQUE réalisateur avec son propre genre (co-réalisations).
-    // director_genders est parallèle à director.split(', ') ; à défaut (données
-    // anciennes non encore complétées), on retombe sur le genre unique.
-    const names = f.director.split(',').map(s => s.trim()).filter(Boolean);
-    const genders = (f.director_genders && f.director_genders.length) ? f.director_genders : [f.director_gender];
-    names.forEach((name, i) => {
-      const g = genders[i] != null ? genders[i] : 0;
-      if (g === 2) mCounts.set(name, (mCounts.get(name) || 0) + 1);
-      else if (g === 1) fCounts.set(name, (fCounts.get(name) || 0) + 1);
-    });
+// Tops par personne, une colonne pour les hommes et une pour les femmes, sur
+// les films vus. personnesDe(f) : [[nom, genre TMDB], …], chacun avec le sien
+// (co-réalisations) ; minimums : films qu'il faut pour y figurer.
+function renderPersonnes(id, personnesDe, { nombre, minHommes, minFemmes, role }) {
+  const personnes = state.films.filter(f => f.user?.statut === 'vu').flatMap(personnesDe);
+  for (const [colonne, genre, minimum] of [['m', 2, minHommes], ['f', 1, minFemmes]]) {
+    const tops = compter(personnes.filter(([, g]) => g === genre).map(([nom]) => nom)).filter(([, n]) => n >= minimum).slice(0, nombre);
+    document.getElementById(`${id}-chart-${colonne}`).innerHTML = barres(tops, nom => nameLink(nom, role))
+      || '<div style="color: var(--ink-mute); font-style: italic; font-size: 12px;">pas encore assez de données.</div>';
   }
-  const renderSide = (counts, rootId, minCount = 2) => {
-    const sorted = [...counts.entries()].filter(([, c]) => c >= minCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    const max = sorted.length ? sorted[0][1] : 1;
-    const root = document.getElementById(rootId);
-    if (!sorted.length) {
-      root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic; font-size: 12px;">pas encore assez de données.</div>';
-      return;
-    }
-    root.innerHTML = sorted.map(([d, c]) => `
-      <div class="bar-row">
-        <div class="bar-label">${nameLink(d, 'real')}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
-        <div class="bar-value">${c}</div>
-      </div>`).join('');
-  };
-  renderSide(mCounts, 'director-chart-m', 2);
-  renderSide(fCounts, 'director-chart-f', 1); // lower threshold for female dirs
+}
+function renderDirectorChart() {
+  renderPersonnes('director', f => realsDe(f).map((nom, i) => [nom, genresDesReals(f)[i]]),
+    { nombre: 10, minHommes: 2, minFemmes: 1, role: 'real' });
+}
+function renderActorChart() {
+  renderPersonnes('actor', f => (f.cast || []).map((nom, i) => [nom, (f.cast_genders || [])[i]]),
+    { nombre: 15, minHommes: 3, minFemmes: 2 });
 }
 
 function renderYearChart() {
-  // Films per year (year of viewing) — skip legacy "before-2022" bucket
-  const counts = new Map();
-  for (const f of state.films) {
-    if (f.user?.statut !== 'vu') continue;
-    const dv = f.user.date_vue;
-    if (!dv || dv.startsWith('before-')) continue; // skip legacy bucket
-    if (dv.length < 4) continue;
-    const y = dv.slice(0, 4);
-    counts.set(y, (counts.get(y) || 0) + 1);
-  }
-  const entries = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  // Par année de visionnage, sans « avant 2022 »
+  const entries = compter(state.films.filter(f => f.user?.statut === 'vu').map(anneeVue)).sort((a, b) => a[0].localeCompare(b[0]));
   const max = Math.max(...entries.map(([, c]) => c), 1);
   const root = document.getElementById('year-chart');
   if (!entries.length) {
     root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic;">pas de données.</div>';
     return;
   }
-  root.innerHTML = entries.map(([y, c]) => `
-    <div class="bar-row bar-row-clickable" data-year="${escapeHtml(y)}" title="voir ces films">
-      <div class="bar-label">${escapeHtml(y)}</div>
-      <div class="bar-track"><div class="bar-fill hot" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
-      <div class="bar-value">${c}</div>
-    </div>`).join('');
+  root.innerHTML = entries.map(([y, c]) => ligneBarre(escapeHtml(y), c / max * 100, c,
+    { cls: 'bar-row-clickable', barre: 'hot', attrs: `data-year="${escapeHtml(y)}" title="voir ces films"` })).join('');
   // Clic sur une année → films vus cette année-là
   root.querySelectorAll('.bar-row-clickable').forEach(row =>
     rendreActivable(row, () => goToVusWithFilters({ yearvu: row.dataset.year }), row.dataset.year + ' : voir ces films'));
@@ -3368,47 +3283,8 @@ function renderGenreRatingChart() {
     return;
   }
   // Barres sur l'échelle /10, la même que la carte « note moyenne »
-  root.innerHTML = entries.map(([g, avg, n]) => {
-    const pct = (avg / 10 * 100).toFixed(1);
-    const value = virgule(avg);
-    return `<div class="bar-row">
-      <div class="bar-label">${escapeHtml(g)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-      <div class="bar-value">${value}<span style="color: var(--ink-mute); margin-left: 4px;">(${n})</span></div>
-    </div>`;
-  }).join('');
-}
-
-function renderActorChart() {
-  const mCounts = new Map(), fCounts = new Map();
-  for (const f of state.films) {
-    // Films vus seulement, comme les autres stats (et comme le clic sur la barre)
-    if (f.user?.statut !== 'vu') continue;
-    const cast = f.cast || [];
-    const genders = f.cast_genders || [];
-    cast.forEach((name, i) => {
-      const g = genders[i] || 0;
-      if (g === 2) mCounts.set(name, (mCounts.get(name) || 0) + 1);
-      else if (g === 1) fCounts.set(name, (fCounts.get(name) || 0) + 1);
-    });
-  }
-  const renderSide = (counts, rootId, minCount = 3) => {
-    const sorted = [...counts.entries()].filter(([, c]) => c >= minCount).sort((a, b) => b[1] - a[1]).slice(0, 15);
-    const max = sorted.length ? sorted[0][1] : 1;
-    const root = document.getElementById(rootId);
-    if (!sorted.length) {
-      root.innerHTML = '<div style="color: var(--ink-mute); font-style: italic; font-size: 12px;">pas encore assez de données.</div>';
-      return;
-    }
-    root.innerHTML = sorted.map(([a, c]) => `
-      <div class="bar-row">
-        <div class="bar-label">${nameLink(a)}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${(c / max * 100).toFixed(1)}%"></div></div>
-        <div class="bar-value">${c}</div>
-      </div>`).join('');
-  };
-  renderSide(mCounts, 'actor-chart-m', 3);
-  renderSide(fCounts, 'actor-chart-f', 2);
+  root.innerHTML = entries.map(([g, avg, n]) => ligneBarre(escapeHtml(g), avg / 10 * 100,
+    `${virgule(avg)}<span style="color: var(--ink-mute); margin-left: 4px;">(${n})</span>`)).join('');
 }
 
 // Note moyenne (/10) des films vus et notés selon le genre des réals.
@@ -3469,7 +3345,7 @@ function renderGenderBalance() {
   const leadTotal = leadM + leadF + leadU || 1;
 
   // Un clic sur un segment, une barre : les vus correspondants (rendreActivable plus bas)
-  const go = (filtres, nom) => `data-go="${escapeHtml(JSON.stringify(filtres))}" data-nom="${escapeHtml(nom)}"`;
+  const go = (filtres, nom) => `${dataGo(filtres)} data-nom="${escapeHtml(nom)}"`;
   const bar = (label, m, f, u, total, cle, noms) => {
     const pctM = (m / total * 100).toFixed(1);
     const pctF = (f / total * 100).toFixed(1);
@@ -3493,12 +3369,11 @@ function renderGenderBalance() {
   const N = notesSelonGenreReal(vus);
   let notesHtml = '';
   if (N.femmes.n >= 3 && N.hommes.n >= 3) {
-    const ligne = (nom, cls, x) => `
-        <div class="bar-row bar-row-clickable note-${cls === 'female' ? 'f' : 'h'}" ${go({ realGenre: cls === 'female' ? 'f' : 'h' }, `${nom} : voir ces films`)}>
-          <div class="bar-label">${nom}</div>
-          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${(x.note * 10).toFixed(1)}%"></div></div>
-          <div class="bar-value">${virgule(x.note)}</div>
-        </div>`;
+    const ligne = (nom, cls, x) => {
+      const cote = cls === 'female' ? 'f' : 'h';
+      return ligneBarre(nom, x.note * 10, virgule(x.note),
+        { cls: 'bar-row-clickable note-' + cote, barre: cls, attrs: go({ realGenre: cote }, `${nom} : voir ces films`) });
+    };
     const texte = texteEcartNotes(N.femmes.note, N.hommes.note);
     notesHtml = `
       <div class="gender-balance-row gender-notes">
@@ -3711,10 +3586,9 @@ function openModalFromCard(filmId) {
 // Rend cliquables les lignes d'un graphe en barres : le libellé de la ligne
 // devient la valeur du filtre. Idempotent (ne recâble pas une ligne déjà faite,
 // donc le graphe « par année » garde son propre câblage).
-// Combien de films vus le clic renverra-t-il ? (les graphes « pays » utilisent
-// un comptage fractionnaire : 197 pour la France ≠ 271 films impliquant la
-// France — l'infobulle annonce donc le vrai nombre avant le clic.)
 let vusIndex = null; // textes normalisés des films vus, le temps d'un rendu des stats
+// Combien de films vus le clic ouvrira (dit par l'infobulle). Pour une personne,
+// la recherche trouve aussi ses films dans l'autre rôle : plus que la barre.
 function countVusMatching(filterKey, val) {
   const vus = state.films.filter(f => f.user?.statut === 'vu');
   if (filterKey === 'genre') return vus.filter(f => (f.genres || []).includes(val)).length;
@@ -3763,7 +3637,7 @@ function wireStatsClicks() {
 }
 
 // Depuis une stat cliquable → page collection, onglet « vus », filtres appliqués.
-// partial : { genre, ratings:[..], yearvu, mois, decade, lieu }
+// partial : { ratings: [..], search, et les clés de FILTRES_LISTES }
 function goToVusWithFilters(partial) {
   partial = partial || {};
   // Repartir de filtres propres, puis appliquer le sous-ensemble demandé
@@ -4273,7 +4147,6 @@ async function capUSShare(list, count) {
   return out;
 }
 
-// Build a full film object from TMDB detail data (movie or tv)
 // ISO 3166-1 alpha-2 → French country names (for TV "origin_country" which gives codes)
 const ISO_TO_COUNTRY = {
   AR: 'Argentine', AT: 'Autriche', AU: 'Australie', BE: 'Belgique', BR: 'Brésil',
@@ -4435,6 +4308,7 @@ function extractCountryFromTmdbDetail(detail) {
   return countries.join(' · ');
 }
 
+// La fiche complète d'un film ou d'une série, depuis ce que TMDB en dit
 function buildFilmFromTmdb(detail, type, csvTitle = null) {
   let director = null;
   let directorGender = 0; // 0=unknown, 1=female, 2=male (TMDB convention)
@@ -5167,10 +5041,9 @@ function formatDateLabel(dv) {
   if (!dv) return '';
   if (dv.startsWith('before-')) return 'avant ' + dv.slice(7);
   if (/^\d{4}$/.test(dv)) return dv;
-  if (/^\d{4}-\d{2}$/.test(dv)) {
-    const [y, m] = dv.split('-');
-    const names = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-    return names[parseInt(m, 10) - 1] + ' ' + y;
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(dv)) {
+    const mois = MOIS_FR[+dv.slice(5) - 1];
+    return mois[0].toUpperCase() + mois.slice(1) + ' ' + dv.slice(0, 4);
   }
   return dv;
 }
@@ -5253,8 +5126,6 @@ function currentYearMonth() {
   return [String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0')];
 }
 
-// Case « vu avant 2022 » : quand cochée, neutralise année + mois (leur valeur
-// est ignorée au save, remplacée par le bucket before-2022)
 // Date de visionnage saisie (case « avant 2022 », année, mois), à l'ajout comme
 // dans la fiche : { date, label }, vides sans date, ou { erreur } à afficher.
 // Rien n'est effacé en silence : un mois sans année est signalé.
@@ -5272,6 +5143,8 @@ function lireDateVue(avant, champAnnee, champMois) {
   return { date, label: formatDateLabel(date) };
 }
 
+// Case « vu avant 2022 » : cochée, elle vide et grise l'année et le mois
+// (enregistré : before-2022)
 function wireBeforeToggle(chk, yearEl, monthEl) {
   if (!chk) return;
   const apply = () => {
@@ -5633,8 +5506,8 @@ function wireEvents() {
     if (state.lastTmdbItems && state.lastTmdbItems.length) renderTmdbGrid(state.lastTmdbItems);
   });
 
-  // Filtres découvrir (genre / pays) — relancent la catégorie courante ;
-  // la recherche libre les ignore (l'API /search ne filtre pas), on la vide
+  // Filtres et tri de Découvrir : la catégorie est relue avec eux, la case de
+  // recherche vidée
   ['discover-genre', 'discover-country', 'discover-decade', 'discover-sort'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => {
       state.discoverFilters.genre = document.getElementById('discover-genre').value;
@@ -5650,7 +5523,7 @@ function wireEvents() {
   });
 
   // Masquer les films déjà en collection — filtre côté client au rendu,
-  // marche donc aussi sur la recherche libre et la reco
+  // marche donc aussi sur une recherche
   document.getElementById('discover-hide-collection').addEventListener('click', () => {
     state.discoverFilters.hideCollection = !state.discoverFilters.hideCollection;
     document.getElementById('discover-hide-collection').classList.toggle('active', state.discoverFilters.hideCollection);
@@ -5682,6 +5555,7 @@ function wireEvents() {
     document.getElementById('filter-toggle-label').textContent = open ? '− filtres' : '+ filtres';
   });
 
+  document.getElementById('filter-mois').insertAdjacentHTML('beforeend', optionsMois());
   // Listes déroulantes des filtres (FILTRES_LISTES)
   const filterIds = Object.fromEntries(FILTRES_LISTES);
   Object.entries(filterIds).forEach(([id, key]) => {
@@ -5843,7 +5717,7 @@ function showPage(name) {
 // BOUTON PRÉCÉDENT (navigateur, téléphone)
 // ============================================================
 // Chaque fiche, filmographie, page stats, fenêtre (mode édition, re-match,
-// mentions légales) ou onglet (à voir, vus, découvrir, reco) ouvert ajoute
+// mentions légales) ou onglet du menu ouvert ajoute
 // une étape à l'historique du navigateur : « précédent » referme le dernier ouvert et
 // rend l'écran d'avant, à la même position.
 // Fermer autrement (croix, Échap, « ← retour », enregistrement) recule
@@ -6044,7 +5918,6 @@ function repeindreVueCourante() {
 // page), et les numéros des fiches (N°594 : dans « vus » triés par date, le
 // plus récent porte le numéro le plus haut). Tout est recalculé à chaque
 // changement de la grille (majHabillage, branché par brancherHabillage).
-const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const BANDEAU_CATEGORIES = {
   lyon: ['à lyon', 'salles · 7 prochains jours'],
   now_playing: ['au ciné', 'en salles en France'],
@@ -6200,13 +6073,9 @@ function brancherHabillage() {
 
 // Chiffres d'une année de visionnage (vus : films vus ; Y : 'AAAA' ; maintenant : Date)
 function donneesAnnee(vus, Y, maintenant = new Date()) {
-  const anneeVue = f => /^\d{4}/.test(f.user.date_vue || '') ? f.user.date_vue.slice(0, 4) : null;
   const fs = vus.filter(f => anneeVue(f) === Y);
   const avant = vus.filter(f => (f.user.date_vue || '').startsWith('before-') || (anneeVue(f) && anneeVue(f) < Y));
-  const compte = valeurs => { const c = new Map(); valeurs.forEach(v => v && c.set(v, (c.get(v) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]); };
-  const notes = fs.filter(f => f.user.rating);
   const parNote = (a, b) => (b.user.rating - a.user.rating) || ((b.tmdb_rating || 0) - (a.tmdb_rating || 0));
-  const minutes = fs.reduce((s, f) => s + (f.runtime || 0), 0);
   // Jours écoulés dans l'année (l'année en cours n'est pas finie)
   const enCours = Y === String(maintenant.getFullYear());
   const joursAnnee = enCours
@@ -6220,60 +6089,51 @@ function donneesAnnee(vus, Y, maintenant = new Date()) {
   const plusAncien = [...rattrapages].sort((a, b) => a.year - b.year)[0] || null;
   // Mois
   const mois = new Array(12).fill(0);
-  for (const f of fs) if (/^\d{4}-\d{2}$/.test(f.user.date_vue)) mois[+f.user.date_vue.slice(5, 7) - 1]++;
+  for (const f of fs) if (avecMois(f)) mois[+f.user.date_vue.slice(5, 7) - 1]++;
   const moisMax = Math.max(...mois);
   const moisTop = moisMax && moisFiables(fs) ? mois.indexOf(moisMax) : -1;
   const filmDuMois = moisTop < 0 ? null
     : fs.filter(f => f.user.date_vue === `${Y}-${String(moisTop + 1).padStart(2, '0')}` && f.user.rating).sort(parNote)[0] || null;
   // Parité (mêmes règles que la section parité et le filtre)
-  const pct = (k, n) => n ? Math.round(k * 100 / n) : 0;
-  const reals = f => (f.director || '').split(',').map(s => s.trim()).filter(Boolean);
-  const genresReal = f => (f.director_genders && f.director_genders.length) ? f.director_genders : [f.director_gender];
-  const dejaReals = new Set(avant.flatMap(reals));
-  const decouvertes = new Set();
-  for (const f of fs) reals(f).forEach((n, i) => { if (!dejaReals.has(n) && genresReal(f)[i] === 1) decouvertes.add(n); });
+  const dejaReals = new Set(avant.flatMap(realsDe));
+  const decouverts = new Set(fs.flatMap(realsDe).filter(n => !dejaReals.has(n)));
+  const decouvertes = new Set(fs.flatMap(f => realsDe(f).filter((n, i) => decouverts.has(n) && genresDesReals(f)[i] === 1)));
   const N = notesSelonGenreReal(fs);
   // Pays : de production, et de naissance des réals ; nouveaux = jamais vus avant
-  const paysDe = f => [...new Set((f.country || '').split(' · ').map(c => countryFr(c.trim())).filter(Boolean))];
-  const nesDe = f => [...new Set(dirCountriesOf(f))];
   const tour = de => {
     const annee = new Set(fs.flatMap(de));
     const deja = new Set(avant.flatMap(de));
     return { n: annee.size, nouveaux: [...annee].filter(c => !deja.has(c)).sort((a, b) => a.localeCompare(b, 'fr')) };
   };
-  const production = tour(paysDe);
+  const production = tour(paysDeProduction);
   // Affiches du tour du monde : un film par pays, les pays nouveaux d'abord
   const affichesMonde = [];
   const paysPris = new Set();
   for (const nouveau of [true, false]) {
     for (const f of fs) {
       if (affichesMonde.length >= 5 || !f.poster) continue;
-      const c = paysDe(f).find(p => !paysPris.has(p) && production.nouveaux.includes(p) === nouveau);
+      const c = paysDeProduction(f).find(p => !paysPris.has(p) && production.nouveaux.includes(p) === nouveau);
       if (!c || affichesMonde.some(x => x.film === f)) continue;
       paysPris.add(c);
       affichesMonde.push({ film: f, pays: c });
     }
   }
-  const acteurs = compte(fs.flatMap(f => f.cast || [])).filter(([, n]) => n >= 2);
   return {
-    annee: Y, enCours, films: fs.length, heures: Math.round(minutes / 60), minutes,
+    annee: Y, enCours, liste: fs, ...mesuresDe(fs), // films, minutes, heures, note, coeurs, cine, femmes
     tousLes: fs.length ? Math.max(1, Math.round(joursAnnee / fs.length)) : null,
     nouveautes: nouveautes.length, rattrapages: rattrapages.length,
     decennies: [...decennies].sort((a, b) => a[0] - b[0]), plusAncien,
     mois, moisTop, moisMax, filmDuMois,
-    top: [...notes].sort(parNote).slice(0, 5),
-    coeurs: fs.filter(f => f.user.favorite).length,
-    genres: compte(fs.flatMap(f => f.genres || [])).slice(0, 5),
-    femmes: pct(fs.filter(f => genreReal(f) === 'f').length, fs.length),
-    premierRoleFeminin: pct(fs.filter(f => genreRole(f) === 'f').length, fs.length),
-    notesReal: N, realisatricesDecouvertes: decouvertes.size,
-    production, naissance: tour(nesDe), affichesMonde,
-    acteur: acteurs.length ? { nom: acteurs[0][0], films: acteurs[0][1] } : null,
+    top: fs.filter(f => f.user.rating).sort(parNote).slice(0, 5), // la note, puis la moyenne TMDB
+    genres: compter(fs.flatMap(f => f.genres || [])).slice(0, 5),
+    premierRoleFeminin: pourcent(fs.filter(f => genreRole(f) === 'f').length, fs.length),
+    notesReal: N, realsDecouverts: decouverts.size, realisatricesDecouvertes: decouvertes.size,
+    production, naissance: tour(paysDeNaissance), affichesMonde,
+    acteurs: compter(fs.flatMap(f => f.cast || [])).filter(([, n]) => n >= 2),
   };
 }
 
 let ANNEE_DUREE = 7000; // ms par écran (les tests l'abrègent)
-const ANNEE_MOIS = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
 let annee = null; // { d, ecrans, i, pause, retour }
 
 // Étoile (rayons r1 et r2, n branches) pour les SVG des écrans
@@ -6371,11 +6231,11 @@ function anneeEcrans(d) {
   // 5. Cadran des mois
   if (d.moisTop >= 0) {
     let cadran = '';
-    ANNEE_MOIS.forEach((m, i) => {
+    MOIS_COURT.forEach((m, i) => {
       const a = -Math.PI / 2 + 2 * Math.PI * i / 12;
       const x = 150 + 92 * Math.cos(a), y = 330 + 92 * Math.sin(a), rot = a * 180 / Math.PI + 90;
       const b = a + Math.PI / 12;
-      cadran += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle"${i === d.moisTop ? ' class="annee-mois-top"' : ''}>${m}</text>`
+      cadran += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle"${i === d.moisTop ? ' class="annee-mois-top"' : ''}>${m.replace('.', '')}</text>`
         + `<line x1="${(150 + 108 * Math.cos(b)).toFixed(1)}" y1="${(330 + 108 * Math.sin(b)).toFixed(1)}" x2="${(150 + 76 * Math.cos(b)).toFixed(1)}" y2="${(330 + 76 * Math.sin(b)).toFixed(1)}" stroke="#1a0b2e" stroke-width="1.5"/>`;
     });
     const nomMois = MOIS_FR[d.moisTop];
@@ -6504,7 +6364,7 @@ function anneeEcrans(d) {
         <div><h4>films</h4><p class="annee-gros">${d.films}</p></div>
         <div><h4>heures</h4><p class="annee-gros">${d.heures}</p></div>
         <div><h4>pays</h4><p class="annee-gros">${d.production.n}</p></div>
-        ${d.acteur ? `<div><h4>le plus vu à l'écran</h4><p style="font-size:13px;font-weight:700">${escapeHtml(d.acteur.nom)}<br><small>${d.acteur.films} films</small></p></div>` : ''}
+        ${d.acteurs.length ? `<div><h4>le plus vu à l'écran</h4><p style="font-size:13px;font-weight:700">${escapeHtml(d.acteurs[0][0])}<br><small>${d.acteurs[0][1]} films</small></p></div>` : ''}
       </div>
       <div class="annee-fin">
         <button class="annee-fin-btn" data-annee-action="revoir">↺ revoir</button>

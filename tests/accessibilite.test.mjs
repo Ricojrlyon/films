@@ -26,21 +26,23 @@ function contraste(a, b) {
 const voile = (r, a, fond) => r.map((v, i) => v * a + fond[i] * (1 - a));
 const BLANC = [255, 255, 255], NOIR = [0, 0, 0];
 
-test('X3 : pastilles lisibles sur une affiche claire comme sombre', () => {
-  for (const sel of ['.card .rating-badge', '.card.to-watch .a-voir-badge', '.card .lyon-badge']) {
-    const r = regle(sel);
-    const [, a] = r.match(/background:\s*rgba\(22, 31, 37, ([\d.]+)\)/) || [];
-    const texte = (r.match(/\bcolor:\s*var\(--([\w-]+)\)/) || [])[1];
-    assert.ok(a && texte, sel + ' : voile ou couleur introuvable');
+test('X3 : étiquettes lisibles sur une affiche claire comme sombre', () => {
+  // Le dernier réglage écrit est celui qui s'affiche. « à lyon » et le ❤ n'y sont
+  // pas : sur une affiche blanche, 2,1:1 et 3:1 (transparence choisie le 2026-11-24)
+  const dernier = (sel, motif) => [...regle(sel).matchAll(motif)].map(m => m[1]).pop() || '';
+  for (const sel of ['.card .rating-badge', '.card.to-watch .a-voir-badge', '.tmdb-in-collec']) {
+    const [r, v, b, a] = (dernier(sel, /\bbackground:\s*rgba\(([^)]+)\)/g)).split(',').map(Number);
+    const texte = dernier(sel, /(?<![\w-])color:\s*(#[0-9a-f]{6})/gi);
+    assert.ok(a && texte, sel + ' : fond ou couleur introuvable');
     for (const fond of [BLANC, NOIR]) {
-      const c = contraste(rvb(couleur(texte)), voile([22, 31, 37], +a, fond));
+      const c = contraste(rvb(texte), voile([r, v, b], a, fond));
       assert.ok(c >= 4.5, `${sel} sur affiche ${fond === BLANC ? 'claire' : 'sombre'} : ${c.toFixed(2)}:1`);
     }
   }
 });
 
-test('X4 : texte foncé sur l\'orange du coup de cœur et le rouge de « supprimer »', () => {
-  for (const sel of ['.card .rating-badge.favorite', '.rating-chip.fav.active', '.edit-delete:hover']) {
+test('X4 : texte foncé sur l\'orange du filtre ❤ et le rouge de « supprimer »', () => {
+  for (const sel of ['.rating-chip.fav.active', '.edit-delete:hover']) {
     assert.match(regle(sel), /color:\s*var\(--bg\)/, sel + ' : texte blanc sur fond vif (2,8 à 3,1:1)');
   }
 });

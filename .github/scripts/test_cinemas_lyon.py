@@ -3,8 +3,9 @@
 # Un faux AlloCiné se comporte comme le vrai (vérifié le 2026-11-12) :
 # « d-2026-11-14 » donne les séances du 14 ; un simple numéro (« d-2 ») est
 # ignoré et donne toujours la page par défaut (aujourd'hui et demain matin).
-import json, re, unittest
+import base64, contextlib, io, json, os, re, unittest
 from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 import cinemas_lyon as robot
 
 AUJOURDHUI = date(2026, 11, 12)
@@ -49,11 +50,56 @@ class Programme(unittest.TestCase):
         self.assertTrue(d['films'][0]['salles']['P3757'])
 
 
+class SallesVides(unittest.TestCase):
+    # Un passage complet du robot, sans réseau : faux AlloCiné où les salles de
+    # « vides » n'ont aucune séance, faux TMDB, faux GitHub. Rend le fichier
+    # déposé, le message d'arrêt en erreur (None sinon) et le journal.
+    def passage(self, vides=(), avant=None):
+        depots = []
+
+        def lire(url, entetes=None, donnees=None, methode=None):
+            if 'allocine' in url:
+                return {'results': []} if any('/theater-%s/' % c in url for c in vides) else faux_allocine(url)
+            if 'themoviedb' in url:
+                return {'results': []}
+            if methode == 'PUT':
+                depots.append(json.loads(base64.b64decode(json.loads(donnees)['content'])))
+            return {'sha': 'x'}
+
+        def ouvrir(url, timeout=None):
+            texte = "const TMDB_KEY = 'essai';" if 'app.js' in url else json.dumps(avant or {})
+            return contextlib.nullcontext(io.BytesIO(texte.encode('utf-8')))
+
+        journal, arret = io.StringIO(), None
+        with mock.patch.object(robot, 'lire', lire), mock.patch.object(robot.urllib.request, 'urlopen', ouvrir), \
+                mock.patch.object(robot.time, 'sleep', lambda s: None), mock.patch.dict(os.environ, {'REPO': 'x/y', 'SIMULATION': '0'}), \
+                contextlib.redirect_stdout(journal):
+            try:
+                robot.main()
+            except SystemExit as e:
+                arret = e.code
+        self.assertEqual(len(depots), 1, 'le programme des autres salles doit être déposé')
+        return depots[0], arret, journal.getvalue()
+
+    def test_M7_6_une_salle_qui_disparait_est_signalee(self):
+        hier, arret, journal = self.passage()
+        self.assertIsNone(arret)
+        self.assertNotIn('::warning', journal)
+        # Comœdia n'a plus rien : passage en erreur, son nom dans le message
+        ici, arret, journal = self.passage(vides=['P3757'], avant=hier)
+        self.assertIn('Comœdia', arret or '')
+        self.assertNotIn('Pathé', arret)
+        # Toujours vide au passage suivant : un avertissement, plus d'erreur ni de mail
+        _, arret, journal = self.passage(vides=['P3757'], avant=ici)
+        self.assertIsNone(arret)
+        self.assertIn('::warning title=Cinémas de Lyon::Comœdia', journal)
+
+
 class Passages(unittest.TestCase):
     def test_un_passage_par_jour_vers_7_h_a_paris(self):
         # Choix du propriétaire (2026-11-17) : un seul passage, le matin vers 7 h.
-        # GitHub part avec 6 h à 8 h 40 de retard sur ce dépôt : programmé
-        # la veille au soir (UTC). Le passage du mardi matin prend la semaine
+        # GitHub part en retard sur ce dépôt (3 à 5 h depuis le 17/12, davantage
+        # avant) : programmé la veille au soir (UTC). Le passage du mardi matin prend la semaine
         # suivante, publiée par les salles le lundi après-midi ou le mardi.
         from pathlib import Path
         yml = (Path(__file__).resolve().parents[1] / 'workflows' / 'cinemas-lyon.yml').read_text(encoding='utf-8')
@@ -64,8 +110,8 @@ class Passages(unittest.TestCase):
     def test_un_second_passage_le_mardi_soir(self):
         # Choix du propriétaire (2026-12-24) : le passage de la nuit de lundi à
         # mardi peut précéder la nouvelle semaine (le 22/12, à 4 h 26, il
-        # manquait les deux Pathé). Avec 3 h à 8 h 40 de retard, un départ prévu
-        # entre 13 h et 15 h UTC tombe le mardi soir à Paris.
+        # manquait les deux Pathé). Avec 3 à 5 h de retard, un départ prévu entre
+        # 13 h et 15 h UTC tombe le mardi soir à Paris.
         from pathlib import Path
         yml = (Path(__file__).resolve().parents[1] / 'workflows' / 'cinemas-lyon.yml').read_text(encoding='utf-8')
         mardi = [int(h) for h in re.findall(r"cron:\s*'\d+ (\d+) \* \* 2'", yml)]

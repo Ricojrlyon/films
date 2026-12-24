@@ -47,3 +47,52 @@ test('X5 : section parité, une seule couleur pour les hommes et une pour les fe
     assert.ok(r >= 4.5, `--bg sur --${nom} : ${r.toFixed(2)}:1`);
   }
 });
+
+// ---- Ménage : rien d'écrit deux fois, rien d'inutilisé
+// Les règles du fichier : [{ contexte (@media…), selecteurs, reglages: [[nom, valeur]] }]
+function regles(texte) {
+  const out = [];
+  (function lis(s, contexte) {
+    for (let i = 0; i < s.length;) {
+      const o = s.indexOf('{', i);
+      if (o < 0) return;
+      let n = 1, f = o + 1;
+      for (; n; f++) n += s[f] === '{' ? 1 : s[f] === '}' ? -1 : 0;
+      const tete = s.slice(i, o).split(';').pop().trim().replace(/\s+/g, ' '), corps = s.slice(o + 1, f - 1);
+      if (/^@(media|supports)/.test(tete)) lis(corps, contexte + tete);
+      else if (tete[0] !== '@') {
+        out.push({ contexte, selecteurs: tete.split(/,(?![^(]*\))/).map(x => x.trim()),
+          reglages: corps.split(/;(?![^(]*\))/).map(d => d.trim()).filter(Boolean).map(d => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]) });
+      }
+      i = f;
+    }
+  })(texte.replace(/\/\*[\s\S]*?\*\//g, ''), '');
+  return out;
+}
+const toutes = regles(css);
+
+test('M7.1 : aucun réglage remplacé plus bas pour le même sélecteur', () => {
+  // « background » remplace aussi « background-color », « font » « font-size », etc.
+  const remplace = (nom, ancien) => nom === ancien || (/^(background|border|border-radius|font|margin|padding|transition|animation|inset|outline)$/.test(nom) && ancien.startsWith(nom + '-') && !(nom === 'border' && /radius|collapse|spacing/.test(ancien)));
+  const morts = [];
+  toutes.forEach((r, i) => {
+    const suite = toutes.slice(i + 1).filter(x => x.contexte === r.contexte);
+    for (const [nom, valeur] of r.reglages) {
+      const perdu = sel => suite.some(x => x.selecteurs.includes(sel) && x.reglages.some(([n, v]) => remplace(n, nom) && (/!important/.test(v) || !/!important/.test(valeur))));
+      if (r.selecteurs.every(perdu)) morts.push(`${r.contexte} ${r.selecteurs.join(', ')} { ${nom} }`);
+    }
+  });
+  assert.deepEqual(morts, [], morts.length + ' réglage(s) sans effet');
+});
+
+test('M7.2 : chaque variable de couleur et chaque classe du style servent', () => {
+  const lire = (env, nom) => fs.readFileSync(process.env[env] || new URL('../' + nom, import.meta.url), 'utf8');
+  const page = lire('FILMS_INDEX_HTML', 'index.html') + lire('FILMS_APP_JS', 'app.js');
+  const variables = new Set([...css.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(m => m[1]));
+  assert.deepEqual([...variables].filter(v => !(css + page).includes(`var(${v}`)), [], 'variables jamais lues');
+  // Classes composées par app.js : « note-f » et « note-h » (parité)
+  const composees = new Set(['note-f', 'note-h']);
+  const classes = new Set(toutes.flatMap(r => r.selecteurs).flatMap(s => [...s.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1])));
+  const mots = new Set(page.match(/[\w-]+/g));
+  assert.deepEqual([...classes].filter(k => !mots.has(k) && !composees.has(k)), [], 'classes que la page n\'utilise pas');
+});

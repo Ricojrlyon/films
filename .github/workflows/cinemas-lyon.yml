@@ -1,31 +1,29 @@
-# Cinémas de Lyon : chaque matin, et le mardi soir, le programme des 7 prochains jours de dix
-# salles (Lumière Terreaux, Bellecour, Fourmi, Comœdia, UGC Part-Dieu,
-# Astoria, Cité Internationale, Confluence, Pathé Bellecour, Vaise), lu sur
-# AlloCiné, chaque film retrouvé chez TMDB, dans cinemas_lyon.json que le
+# Cinémas de Lyon : chaque nuit, et le mardi soir, le programme des 7 prochains
+# jours de dix salles (Lumière Terreaux, Bellecour, Fourmi, Comœdia, UGC
+# Part-Dieu, Astoria, Cité Internationale, Confluence, Pathé Bellecour, Vaise),
+# lu sur AlloCiné, chaque film retrouvé chez TMDB, dans cinemas_lyon.json que le
 # site lit (catégorie « à lyon », pastille, fiche). Aucune brique externe
 # (pas d'avertissement Node.js) : le programme Python est dans
 # .github/scripts/cinemas_lyon.py (testé par test_cinemas_lyon.py), relu
-# ici à la version exacte de ce passage.
+# ici à la version exacte de ce passage. Une salle qui n'a plus aucune séance
+# met le passage en erreur (mail de GitHub), une fois, le reste déposé.
 # Pour le lancer à la main : onglet Actions, « cinémas lyon », Run workflow.
 name: cinémas lyon
 
 on:
   # Un passage chaque jour, voulu vers 7 h à Paris (choix du propriétaire,
-  # 2026-11-17). GitHub lance les passages programmés de ce dépôt avec 6 h à
-  # 8 h 40 de retard (mesuré du 28/10 au 16/11 : 3 h 30 UTC parti entre
-  # 10 h 40 et 12 h UTC ; 6 h UTC entre 12 h et 14 h 40 UTC).
-  # Il est donc programmé la veille à 22 h 30 UTC, pour partir vers 4 h 30 à
-  # 7 h 10 UTC, soit 5 h 30 à 8 h 10 à Paris l'hiver (une heure de plus
-  # l'été). S'il partait un jour à l'heure, ce serait la veille au soir :
-  # le programme garde ses 7 jours à partir de cette date. Les salles
-  # publient la semaine suivante (qui commence le mercredi) le lundi
-  # après-midi ou le mardi : le passage du mardi matin la prend.
+  # 2026-11-17), donc programmé la veille : GitHub lance ceux de ce dépôt avec
+  # un retard très variable. 6 h à 8 h 40 du 28/10 au 16/11, jusqu'à 23 h début
+  # décembre, 3 à 5 h depuis le 17/12 (départ entre 2 h 15 et 4 h 25 à Paris).
+  # S'il partait un jour à l'heure, ce serait la veille au soir : le programme
+  # garde ses 7 jours à partir de cette date. Les salles publient la semaine
+  # suivante (qui commence le mercredi) le lundi après-midi ou le mardi.
   schedule:
-    - cron: '30 22 * * *'   # 22 h 30 UTC la veille ; en pratique vers 7 h à Paris
+    - cron: '30 22 * * *'   # 22 h 30 UTC la veille ; en pratique dans la nuit à Paris
     # Second passage, le mardi (choix du propriétaire, 2026-12-24) : celui de la
     # nuit précède parfois la nouvelle semaine (le 22/12, parti à 4 h 26 à
-    # Paris, il manquait l'essentiel des deux Pathé). Avec 3 h à 8 h 40 de
-    # retard, il part le mardi entre 18 h et minuit à Paris.
+    # Paris, il manquait l'essentiel des deux Pathé). Avec 3 à 5 h de retard, il
+    # part le mardi vers 18 h 15 à 20 h 15 à Paris.
     - cron: '15 14 * * 2'
   workflow_dispatch:
 

@@ -50,7 +50,7 @@
 <link href="fonts/polices.css" rel="stylesheet">
 <!-- Apparence : style.css. Augmenter le numéro v= à chaque modification du fichier,
      sinon les navigateurs peuvent garder l'ancienne version jusqu'à 10 minutes. -->
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 <div class="app">
@@ -161,7 +161,7 @@
 
     <!-- EXPLORER : recherche dans tout TMDB (films, séries, réals) -->
     <div class="view-header discover-header" id="explorer-header" style="display: none;">
-      <div class="discover-filters" id="explorer-filters">
+      <div class="discover-filters">
         <select id="explorer-genre" aria-label="genre"><option value="">tous genres</option></select>
         <select id="explorer-country" aria-label="pays"><option value="">tous pays</option></select>
         <select id="explorer-decade" aria-label="période"><option value="">toutes périodes</option></select>
@@ -213,15 +213,7 @@
       </div>
       <div class="filter-group">
         <div class="filter-label" id="label-mois">mois vu</div>
-        <select id="filter-mois" aria-labelledby="label-mois">
-          <option value="">tous</option>
-          <option value="01">janvier</option><option value="02">février</option>
-          <option value="03">mars</option><option value="04">avril</option>
-          <option value="05">mai</option><option value="06">juin</option>
-          <option value="07">juillet</option><option value="08">août</option>
-          <option value="09">septembre</option><option value="10">octobre</option>
-          <option value="11">novembre</option><option value="12">décembre</option>
-        </select>
+        <select id="filter-mois" aria-labelledby="label-mois"><option value="">tous</option></select>
       </div>
       <div class="filter-group">
         <div class="filter-label" id="label-country">pays du film</div>
@@ -449,7 +441,7 @@
   <!-- Pied de page : signature, code source, mentions légales, retour en haut
        (le logo et la mention TMDB sont dans les mentions légales, rubrique crédits) -->
   <footer class="footer">
-    <div class="footer-ligne">
+    <div>
       <span><span class="ast">*</span>films</span> ·
       <a href="https://github.com/ricojrlyon/films" target="_blank" rel="noopener">code source ↗</a> ·
       <button type="button" class="footer-btn" id="footer-legal">mentions légales</button> ·
@@ -464,7 +456,7 @@
      la loi pour la confiance dans l'économie numérique permet à un particulier
      de ne nommer que l'hébergeur. Rubrique crédits : logo et mention que
      demandent les conditions d'utilisation de TMDB. -->
-<div class="modal-backdrop admin-modal-backdrop" id="legal-backdrop">
+<div class="modal-backdrop" id="legal-backdrop">
   <article class="modal admin-modal" role="dialog" aria-modal="true" aria-labelledby="legal-title">
     <button class="modal-close" id="legal-close" aria-label="fermer">✕</button>
     <div class="admin-modal-body legal-body">
@@ -522,7 +514,7 @@
 </div>
 
 <!-- ============== ADMIN SETUP MODAL ============== -->
-<div class="modal-backdrop admin-modal-backdrop" id="admin-setup-backdrop">
+<div class="modal-backdrop" id="admin-setup-backdrop">
   <article class="modal admin-modal" role="dialog" aria-modal="true" aria-label="mode édition">
     <button class="modal-close" id="admin-setup-close" aria-label="fermer">✕</button>
     <div class="admin-modal-body">
@@ -606,7 +598,7 @@
 </div>
 
 <!-- ============== REMATCH MODAL ============== -->
-<div class="modal-backdrop admin-modal-backdrop" id="rematch-backdrop">
+<div class="modal-backdrop" id="rematch-backdrop">
   <article class="modal admin-modal" role="dialog" aria-modal="true" aria-labelledby="rematch-title">
     <button class="modal-close" id="rematch-close" aria-label="fermer">✕</button>
     <div class="admin-modal-body">
@@ -632,6 +624,6 @@
 
 <!-- Code : app.js (même règle pour le numéro v=). Aucun code dans la page elle-même :
      la politique de sécurité bloquerait tout script ou onclick= écrit ici. -->
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

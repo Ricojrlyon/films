@@ -1,6 +1,7 @@
 // Stats : note moyenne selon le genre des réals (section « genre · parité »)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { chargerApp } from './charger.mjs';
 
 const film = (rating, genres) => ({ user: { statut: 'vu', rating }, director_genders: genres, director_gender: genres[0] });
@@ -74,7 +75,8 @@ test('A1 : ton année en films, les chiffres de l\'année', () => {
   assert.deepEqual([...d.production.nouveaux], ['Japon', 'Népal']);
   assert.equal(d.naissance.n, 2);
   assert.deepEqual([...d.affichesMonde.map(x => x.film.title)], ['A']);
-  assert.deepEqual({ ...d.acteur }, { nom: 'X', films: 2 });
+  assert.deepEqual(JSON.parse(JSON.stringify(d.acteurs)), [['X', 2]]);
+  assert.equal(d.realsDecouverts, 2);
 });
 
 test('A1 : une année passée compte ses 365 jours', () => {
@@ -113,4 +115,35 @@ test('S3 : écart entre les notes calculé sur les vraies moyennes', () => {
   assert.equal(ctx.texteEcartNotes(7, 7), 'même note moyenne');
   assert.equal(ctx.texteEcartNotes(7.42, 7.1), '0,3 point de plus pour les réalisatrices');
   assert.equal(ctx.texteEcartNotes(5, 7.5), '2,5 points de plus pour les réalisateurs');
+});
+
+// ---- Une seule version de chaque chose (mois, barres, chiffres d'une année)
+const lire = (env, nom) => fs.readFileSync(process.env[env] || new URL('../' + nom, import.meta.url), 'utf8');
+
+test('M7.3 : les mois ne sont écrits que deux fois (entiers, abrégés)', () => {
+  const listes = lire('FILMS_APP_JS', 'app.js').match(/\[\s*'jan[^\]]*'d[ée]c[^\]]*\]/gi) || [];
+  assert.equal(listes.length, 2, listes.join('\n'));
+  assert.doesNotMatch(lire('FILMS_INDEX_HTML', 'index.html'), /février/i);
+});
+
+test('M7.3 : mois abrégés partout pareil, et date de la fiche inchangée', () => {
+  const { ctx } = chargerApp();
+  assert.deepEqual(['2023-01', '2024-04', '2025-09'].map(m => ctx.prettyMonth(m)), ['janv. 2023', 'avr. 2024', 'sept. 2025']);
+  assert.deepEqual(['2025-03', '2024-08', '2026-12'].map(m => ctx.formatDateLabel(m)), ['Mars 2025', 'Août 2024', 'Décembre 2026']);
+});
+
+test('M7.3 : une ligne de graphe en barres n\'est dessinée qu\'à un endroit', () => {
+  assert.equal(lire('FILMS_APP_JS', 'app.js').match(/class="bar-track"/g).length, 1);
+});
+
+test('M7.3 : le bilan et « ton année en films » donnent le même mois à égalité', () => {
+  const { ctx, app } = chargerApp();
+  const vus = ['2025-05', '2025-05', '2025-02', '2025-02'].map((date, i) => vu({ titre: 'F' + i, date, annee: 2025, note: 3 }));
+  app.state.films = vus;
+  const cases = {};
+  ctx.document = { getElementById: id => (cases[id] ||= { innerHTML: '', querySelectorAll: () => [], addEventListener() {} }) };
+  ctx.renderYearReview();
+  const d = ctx.donneesAnnee(vus, '2025');
+  assert.equal(d.moisTop, 1);
+  assert.match(cases['year-review'].innerHTML, /mois le plus chargé<\/span><span class="yr-fact-value">février · 2 films/);
 });

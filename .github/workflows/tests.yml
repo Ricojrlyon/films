@@ -1,6 +1,9 @@
 # Tests du site et des robots, à chaque envoi qui touche au code (pas aux
 # données : les enregistrements de films.json et le programme des cinémas ne
 # le déclenchent pas). En cas d'échec, GitHub prévient par mail.
+# Les écrans sont partagés entre quatre machines qui travaillent en même temps
+# (seule, une machine frôlait les 10 minutes) : chacune prend un fichier de
+# tests sur quatre, un nouveau fichier est donc pris d'office.
 # Le site publié ne dépend de rien ici. Pour lancer à la main : onglet
 # Actions, « tests », Run workflow.
 name: tests
@@ -14,9 +17,9 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  fonctions:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7   # tourne sous Node 24 : pas d'avertissement Node.js 20
         with:
@@ -25,10 +28,26 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: robots (python, sans réseau)
         run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+
+  ecrans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false   # un échec n'arrête pas les autres machines
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: écrans dans un navigateur (Playwright, TMDB simulé)
+        working-directory: tests/navigateur
         env:
           FILMS_NAVIGATEUR: chromium
+          PART: ${{ matrix.part }}
         run: |
           python3 -m pip install --quiet playwright
           python3 -m playwright install --with-deps chromium
-          python3 -m unittest discover -s tests/navigateur
+          fichiers=$(ls test_*.py | awk -v part="$PART" 'NR % 4 == part')
+          echo "$fichiers"
+          python3 -m unittest $fichiers

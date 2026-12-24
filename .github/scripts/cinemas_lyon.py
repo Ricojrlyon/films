@@ -59,6 +59,25 @@ def verifier_programme(films):
         sys.exit('aucune séance lue chez AlloCiné : rien n\'est publié')
 
 
+def salles_avec_seances(films):
+    return {code for f in films for code, seances in f['salles'].items() if seances}
+
+
+def signaler_salles_vides(films, avant):
+    # Une salle sans aucune séance sur les 7 jours : fermée, ou plus lue (code
+    # AlloCiné changé). Celle qui en avait au passage d'avant met le passage en
+    # erreur (mail de GitHub), une seule fois et le programme des autres déjà
+    # déposé ; tant qu'elle reste vide, un simple avertissement dans l'onglet
+    # Actions. films, avant : les films de ce passage et du précédent.
+    ici, hier = salles_avec_seances(films), salles_avec_seances(avant)
+    vides = [(code, nom) for code, nom in SALLES if code not in ici]
+    for code, nom in vides:
+        print('::warning title=Cinémas de Lyon::%s : aucune séance sur %d jours' % (nom, JOURS))
+    perdues = [nom for code, nom in vides if code in hier]
+    if perdues:
+        sys.exit('programme déposé, mais plus aucune séance pour : %s' % ', '.join(perdues))
+
+
 def lire_programme(lire, aujourdhui, salles=SALLES, jours=JOURS, pause=0.3):
     # 1. Le programme, salle par salle, jour par jour : id AlloCiné -> film
     films = {}
@@ -168,12 +187,13 @@ def main():
 
     # 2. Chaque film chez TMDB : titre et année (une ressortie garde l'année
     #    d'origine parmi ses dates), réutilisé d'une nuit à l'autre
-    ancien = {}
+    avant, ancien = [], {}
     try:
+        avant = json.loads(brut(FICHIER) or '{}').get('films', [])
         # Retrouvé il y a moins de 30 jours : repris tel quel (au-delà, relu chez
         # TMDB : ses conditions interdisent de garder ses données plus de 6 mois)
         limite = (aujourdhui - timedelta(days=30)).isoformat()
-        ancien = {f['allocine']: f for f in json.loads(brut(FICHIER) or '{}').get('films', [])
+        ancien = {f['allocine']: f for f in avant
                   if f.get('tmdb') and (f.get('tmdb_lu') or '') >= limite}
     except ValueError:
         pass
@@ -201,7 +221,7 @@ def main():
     if SIMULATION:
         open(FICHIER, 'w', encoding='utf-8').write(texte)
         print('[simulation] %s écrit sur place (%d Ko)' % (FICHIER, len(texte) // 1024))
-        return
+        return signaler_salles_vides(films.values(), avant)
     actuel = github('/repos/%s/contents/%s?ref=%s' % (REPO, FICHIER, BRANCHE))
     corps = {'message': 'cinémas lyon : programme du %s' % aujourdhui.strftime('%d/%m'),
              'content': base64.b64encode(texte.encode('utf-8')).decode(), 'branch': BRANCHE}
@@ -209,6 +229,7 @@ def main():
         corps['sha'] = actuel['sha']
     github('/repos/%s/contents/%s' % (REPO, FICHIER), corps, 'PUT')
     print('%s déposé (%d Ko)' % (FICHIER, len(texte) // 1024))
+    signaler_salles_vides(films.values(), avant)
 
 
 if __name__ == '__main__':

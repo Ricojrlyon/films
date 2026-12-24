@@ -13,7 +13,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays (une coproduction compte pour chacun), tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
 - **Ton année en films** : bouton du bilan, 10 écrans animés façon stories.
 - **Style « signal »** sur tout le site : vert acide, grain, glitch. Sous le haut de page, deux rubans (tes chiffres, tes derniers vus). Chaque page a son bandeau dessiné comme celui des stats, avec sa couleur et ses chiffres (`majHabillage`). Un petit menu flottant en bas de l'écran, légèrement transparent, une icône par page (à voir, vus, découvrir, explorer, reco, stats), reste visible partout. La page se lit en quatre zones : bandeau, recherche, réglages, films. Les infos du film sont posées sur l'affiche, les étiquettes restent à l'intérieur. La fiche montre un polaroïd et les notes en duel. Sur téléphone, rien ne redessine la page en continu ; partout, un bloc hors de l'écran arrête ses animations (`.hors-ecran`).
-- **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher, enrichir.
+- **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher.
 - **Application** : s'installe sur l'écran d'accueil (manifeste et icône « \*F » vert acide décalé de rose et de bleu, comme l'aperçu de partage et l'icône d'onglet). Le bouton « précédent » referme ce qui a été ouvert en dernier.
 
 ## Fichiers
@@ -50,8 +50,8 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 
 ## Robots
 
-- **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour partir vers 7 h à Paris, GitHub ayant 6 à 8 h de retard ; second passage le mardi soir, quand les salles ont publié la nouvelle semaine) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
-- **Tests** (`tests.yml`) : à chaque envoi qui touche au code.
+- **Cinémas de Lyon** (`cinemas-lyon.yml`, programmé à 22 h 30 UTC pour être prêt le matin : GitHub part avec un retard très variable, 3 à 5 h depuis le 17/12, jusqu'à 23 h début décembre ; second passage le mardi soir, quand les salles ont publié la nouvelle semaine) : le programme des 7 prochains jours de 10 salles (Lumière, Comœdia, UGC, Pathé) lu sur AlloCiné, retrouvé chez TMDB, dans `cinemas_lyon.json`. Une salle qui n'a plus aucune séance met le passage en erreur, donc un mail de GitHub, une seule fois ; le reste du programme est déposé. La lecture d'AlloCiné n'est pas un service officiel : en cas de demande, désactiver le robot.
+- **Tests** (`tests.yml`) : à chaque envoi qui touche au code, les écrans partagés entre quatre machines.
 - Lancer un robot à la main : onglet Actions, choisir le robot, Run workflow. GitHub suspend les robots d'un dépôt inactif 60 jours.
 
 ## Mode édition et sécurité
@@ -69,7 +69,7 @@ python -m unittest discover -s .github/scripts -p "test_*.py"  # robots, sans r�
 python -m unittest discover -s tests/navigateur                # écrans dans un vrai navigateur (Playwright)
 ```
 
-Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub, et les chiffres des Stats y sont recalculés à part depuis `films.json`. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant.
+Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub, et les chiffres des Stats y sont recalculés à part depuis `films.json`. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant. `tests/styles.test.mjs` refuse un réglage de `style.css` remplacé plus bas, une couleur ou une classe inutilisée : modifier la règle existante plutôt que d'en ajouter une.
 
 ## En local
 
