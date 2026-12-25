@@ -1,5 +1,5 @@
-# Tout le site en style « signal » (2026-11-24) : haut de page et couleurs,
-# rubans, bandeau de chaque page, quatre zones, infos du film posées sur
+# Tout le site en style « signal » (2026-11-24) : haut de page en un seul bloc
+# (enseigne, bandeau, bannières), couleurs, bandeau de chaque page, quatre zones, infos du film posées sur
 # l'affiche, étiquettes à l'intérieur des affiches, fiche en duel.
 import json, unittest
 from banc import Banc
@@ -61,12 +61,21 @@ LIGNES_SYNOPSIS = '''(() => { const p = document.querySelector('#modal-body .syn
   const b = p.getBoundingClientRect(), s = getComputedStyle(p);
   return { bord: b.left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth), lignes: lignes.sort((a, b) => a.haut - b.haut) }; })()'''
 
+# Le haut de page (2026-12-25) : enseigne, cadenas, bandeau, bannières et
+# étiquette du bandeau affiché (collection ou stats)
+HAUT = '''(() => { const p = document.querySelector('.stats-page.active') || document.getElementById('collection-page');
+  const r = e => { const b = e.getBoundingClientRect(); return { haut: b.top, bas: b.bottom, gauche: b.left, droite: b.right }; };
+  return { cadre: r(p.querySelector('.stats-hero')), enseigne: r(document.querySelector('.wordmark')), cadenas: r(document.getElementById('nav-admin')),
+    nombre: r(p.querySelector('.stats-raye')), etiquette: r(p.querySelector('.stats-hero-sous')), autocollant: r(p.querySelector('.stats-autocollant')),
+    bannieres: [...p.querySelectorAll('.ruban-haut')].map(r), textes: [...p.querySelectorAll('.ruban-haut')].map(e => e.textContent),
+    fenetre: document.documentElement.clientWidth, defile: document.documentElement.scrollWidth > innerWidth }; })()'''
+
 
 class SiteSignal(Banc):
     def bandeau(self):
         return self.js('''(() => { const b = document.getElementById('bandeau-page'), t = id => document.getElementById(id).textContent;
           return { cache: b.hidden || getComputedStyle(b).display === 'none', gros: t('bandeau-gros'), glitch: document.getElementById('bandeau-gros').dataset.t,
-            coords: t('bandeau-coords'), sous: t('bandeau-sous'), n: t('bandeau-auto-n'), l: t('bandeau-auto-l'), e1: t('bandeau-e1'), e2: t('bandeau-e2'),
+            coords: t('bandeau-coords'), sous: t('bandeau-sous'), n: t('bandeau-auto-n'), l: t('bandeau-auto-l'),
             couleur: b.style.getPropertyValue('--bandeau-couleur') }; })()''')
 
     def test_couleurs_et_rubans_sur_la_collection(self):
@@ -78,8 +87,87 @@ class SiteSignal(Banc):
         self.assertIn('%s films vus' % self.js('(%d).toLocaleString("fr-FR")' % vus), self.js('document.getElementById("ruban-chiffres").textContent'))
         dernier = self.js('''(() => { const v = state.films.filter(f => f.user?.statut === "vu" && /^\\d{4}/.test(f.user.date_vue || ""))
             .sort((a, b) => String(b.user.date_vue).localeCompare(String(a.user.date_vue)))[0]; return displayTitle(v.id, v.title); })()''')
-        self.assertTrue(self.js('document.getElementById("ruban-derniers").textContent.startsWith("derniers vus ▸ " + %s)' % json.dumps(dernier)))
+        self.assertTrue(self.js('document.getElementById("ruban-derniers").textContent.startsWith(%s + " ✦ ")' % json.dumps(dernier)))
         self.assertEqual(self.js('document.querySelector(".rubans-haut").getAttribute("aria-hidden")'), 'true')
+
+    def test_haut_de_page_en_un_seul_bloc(self):
+        # Titre, bannières et encadré fusionnés (2026-12-25) : même place sur
+        # toutes les pages, stats comprises
+        self.ouvrir()
+        places = []
+        for v in ('a_voir', 'vu', 'explorer', 'stats'):
+            self.page.click('.tab[data-page="stats"]' if v == 'stats' else '.tab[data-view="%s"]' % v)
+            self.page.wait_for_timeout(400)
+            h = self.js(HAUT)
+            c, e, k = h['cadre'], h['enseigne'], h['cadenas']
+            # Enseigne en haut à gauche dans le cadre, cadenas en haut à droite
+            for b in (e, k):
+                self.assertTrue(c['haut'] < b['haut'] and b['bas'] < c['bas'] and c['gauche'] < b['gauche'] and b['droite'] < c['droite'], (v, h))
+            self.assertLess(e['droite'], k['gauche'], v)
+            self.assertLess(e['bas'], h['nombre']['haut'] + 1, (v, 'nombre sous l\'enseigne'))
+            # Bannières à cheval sur le bord bas, qui se croisent et sortent du cadre
+            verte, rose = h['bannieres']
+            for b in (verte, rose):
+                self.assertTrue(b['haut'] < c['bas'] < b['bas'], (v, 'à cheval', h))
+                self.assertTrue(b['gauche'] <= 0 and b['droite'] >= h['fenetre'], (v, 'sort du cadre', h))
+            self.assertFalse(h['defile'], v)
+            for t in h['textes']:
+                self.assertNotRegex(t, 'derniers vus|tes chiffres')
+            # Étiquette centrée en hauteur à côté du nombre ; dessous sur téléphone
+            n, s = h['nombre'], h['etiquette']
+            if self.largeur > 760:
+                self.assertGreater(s['gauche'], n['droite'], v)
+                self.assertLess(abs((s['haut'] + s['bas']) / 2 - (n['haut'] + n['bas']) / 2), 1.5, (v, n, s))
+                self.assertLess(s['droite'], h['autocollant']['gauche'], (v, 'touche l\'autocollant'))
+            else:
+                self.assertGreater(s['haut'], n['bas'], v)
+            self.assertLess(s['bas'], min(verte['bas'], rose['bas']), v)
+            places.append([round(e['haut']), round(e['gauche']), round(k['droite']), round(c['bas'])])
+        self.assertEqual(places, [places[0]] * 4, 'le haut de page bouge d\'une page à l\'autre')
+
+    def test_haut_de_page_sur_tablette(self):
+        # Peu de place : l'étiquette passe sous le nombre, sur une seule ligne,
+        # et le nombre ne remonte pas sous l'enseigne
+        self.ouvrir()
+        for largeur in (780, 1024):
+            self.page.set_viewport_size({'width': largeur, 'height': 900})
+            for v in ('a_voir', 'vu', 'explorer'):
+                self.page.click('.tab[data-view="%s"]' % v)
+                self.page.wait_for_timeout(300)
+                h = self.js(HAUT)
+                self.assertLess(h['etiquette']['bas'] - h['etiquette']['haut'], 40, (largeur, v, h))
+                self.assertLess(h['enseigne']['bas'], h['nombre']['haut'] + 1, (largeur, v, h))
+                self.assertLess(h['nombre']['droite'], h['autocollant']['gauche'], (largeur, v, h))
+                self.assertFalse(h['defile'], (largeur, v))
+
+    def test_enseigne_a_sa_place_sans_bandeau(self):
+        # Filmographie : pas de bandeau, l'enseigne ne recouvre rien
+        self.ouvrir()
+        self.js('openPerson("Agnès Varda", "real"), 0')
+        self.attendre(lambda: self.js('state.view === "person"'))
+        self.page.wait_for_timeout(300)
+        r = self.js('''[".wordmark", "#collection-page .ruban-haut-1", "#person-header"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.top, b.bottom]; })''')
+        self.assertLess(r[0][1], (r[1][0] + r[1][1]) / 2, r)
+        self.assertLess(r[1][1], r[2][0], r)
+        # Les stats ouvertes par-dessus : l'enseigne se repose sur leur bandeau
+        self.page.click('.tab[data-page="stats"]')
+        self.page.wait_for_timeout(400)
+        h = self.js(HAUT)
+        self.assertTrue(h['cadre']['haut'] < h['enseigne']['haut'] < h['enseigne']['bas'] < h['nombre']['haut'] + 1, h)
+
+    def test_neige_quand_on_change_de_page(self):
+        # Comme une télé qui zappe : une fois par page, pas à chaque recherche
+        self.ouvrir()
+        self.js('window.__neige = document.querySelector("#bandeau-page .bandeau-neige"), 0')
+        meme = 'window.__neige === document.querySelector("#bandeau-page .bandeau-neige")'
+        self.page.fill('#search', 'a')
+        self.page.wait_for_timeout(400)
+        self.assertTrue(self.js(meme))
+        self.page.click('.tab[data-view="vu"]')
+        self.attendre(lambda: not self.js(meme))
+        self.assertFalse(self.js(meme))
+        self.page.wait_for_timeout(900)
+        self.assertEqual(self.js('getComputedStyle(document.querySelector("#bandeau-page .bandeau-neige")).opacity'), '0')
 
     def test_bandeau_de_chaque_page(self):
         self.ouvrir()
@@ -95,8 +183,6 @@ class SiteSignal(Banc):
         self.attendre(lambda: self.bandeau()['coords'].endswith('ch. 03'))
         b = self.bandeau()
         self.assertEqual(b['gros'], self.js('state.films.filter(f => f.user?.statut === "vu").length.toLocaleString("fr-FR")'))
-        self.assertEqual(b['e1'], self.js('"en " + new Date().getFullYear()'))
-        self.assertEqual(b['e2'], str(self.js('state.films.filter(f => f.user?.statut === "vu" && String(f.user.date_vue || "").startsWith(String(new Date().getFullYear()))).length')))
         self.assertEqual(b['couleur'], 'var(--hot)')
 
         self.decouvrir()
@@ -188,7 +274,7 @@ class SiteSignal(Banc):
 
     def test_onglets_sans_nombre_ni_etoile(self):
         # Retirés le 2026-11-30 : les nombres de « à voir » et « vus » (ils
-        # sont dans le ruban et le bandeau) et l'étoile après « reco »
+        # sont dans les bannières et le bandeau) et l'étoile après « reco »
         self.ouvrir()
         self.page.click('.tab[data-view="reco"]')
         self.attendre(lambda: self.js('state.view === "reco"'))

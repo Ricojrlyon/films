@@ -54,35 +54,26 @@ body {
 /* ============================================================
    LAYOUT
    ============================================================ */
-.app { max-width: 1440px; margin: 0 auto; padding: 32px 20px 80px; }
+.app { position: relative; max-width: 1440px; margin: 0 auto; padding: 14px 20px 80px; }
 
 /* ============================================================
    MASTHEAD
    ============================================================ */
+/* Posé sur le bandeau de la page : l'enseigne à gauche, le cadenas à droite */
 .masthead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
+  position: absolute; z-index: 5; top: 36px; left: 44px; right: 44px;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
 }
+/* Pas de bandeau dessous (filmographie, films pas arrivés) : à sa place dans la page */
+body.sans-bandeau:not(.vue-stats) .masthead { position: static; margin-top: 8px; }
 .brand { cursor: pointer; user-select: none; }
-/* Nom du site : bloc plein crème, texte en négatif, Bungee.
-   Le bord gauche du bloc s'aligne sur le contenu (pas de padding gauche
-   compensatoire) — le padding interne ne pousse que le texte. */
+/* Nom du site en enseigne lumineuse : Bungee vert acide, cadre vert, fond sombre */
 .wordmark {
-  display: inline-block;
-  font-family: 'Bungee', system-ui, sans-serif;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 400;
-  margin: 0;
-  padding: 13px 22px 12px;
-  background: var(--ink);
-  color: var(--bg);
-  border-radius: var(--radius);
+  margin: 0; padding: 16px 22px 13px; font: 50px/0.8 'Bungee', system-ui, sans-serif; color: var(--warm);
+  background: var(--profond); border: 3px solid var(--warm); border-radius: 10px;
+  text-shadow: -3px 0 var(--hot), 3px 0 var(--cyan);
+  box-shadow: 0 0 34px rgba(200, 255, 58, 0.35), inset 0 0 22px rgba(200, 255, 58, 0.14);
 }
-@media (max-width: 720px) { .wordmark { font-size: 17px; } }
 .ast {
   color: var(--warm);
   font-style: normal;
@@ -1118,10 +1109,10 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
    ============================================================ */
 /* Le cadenas, seul bouton du haut de page ; en vert, mode édition ouvert */
 .admin-btn {
-  padding: 6px 10px; background: transparent; border: 1px solid var(--rule); border-radius: 999px;
-  color: var(--ink-soft); cursor: pointer; transition: all 0.15s;
+  margin-top: 4px; padding: 6px 10px; background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 999px;
+  color: var(--ink); cursor: pointer; transition: all 0.15s;
 }
-.admin-btn:hover { color: var(--ink); border-color: var(--ink-soft); }
+.admin-btn:hover { border-color: var(--ink-soft); }
 .admin-btn.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 18px rgba(200, 255, 58, 0.55); }
 /* Cadenas dessiné (app.js, cadenasSvg) : couleur du texte du bouton */
 .cadenas { display: block; width: 17px; height: 17px; }
@@ -1838,9 +1829,9 @@ a:focus-visible, [tabindex]:focus-visible,
    en glitch, autocollant qui tourne, rubans en diagonale ; cartes à bord
    holographique ; sections numérotées en grand ; top et flop en polaroïds,
    coups de cœur sur une pellicule. Depuis le 2026-11-24, tout le site a ce
-   style (couleurs dans :root, fond et haut de page dans le bloc « TOUT LE
-   SITE » plus bas) ; body.vue-stats (posé par showPage) ne sert plus qu'au
-   viseur et à cacher les rubans du haut. « Réduire les animations » du
+   style (couleurs dans :root, fond dans le bloc « TOUT LE SITE » plus
+   bas) et ce bandeau du haut ; body.vue-stats (posé par showPage) ne sert
+   plus qu'au viseur et au pied de page. « Réduire les animations » du
    système fige tout (règle générale en tête de ce fichier) ; sur téléphone,
    le grain ne s'affiche pas et les formes non plus (batterie). */
 @property --stats-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
@@ -1863,8 +1854,6 @@ body.vue-stats { cursor: crosshair; }
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 @keyframes stats-flotte { to { transform: translate(30px, -50px) rotate(40deg) scale(1.1); } }
 
-/* (Haut de page : bloc « TOUT LE SITE », plus bas) */
-
 /* Grille de la page : panneaux espacés, numérotés en grand 07, 08…
    après les 6 cartes chiffrées (01 à 06) */
 .stats-page.active {
@@ -1872,14 +1861,27 @@ body.vue-stats { cursor: crosshair; }
 }
 .stats-page.active > * { position: relative; z-index: 1; }
 .stats-page.active > .stats-formes { position: fixed; z-index: 0; }
-.stats-hero, .stats-rubans, #stats-numbers, #stats-page .chart-large, .stats-pied { grid-column: 1 / -1; }
+.stats-hero, .rubans-haut, #stats-numbers, #stats-page .chart-large, .stats-pied { grid-column: 1 / -1; }
 @media (max-width: 760px) { .stats-page.active { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 
-/* Bandeau du haut : liquide (filtre SVG dessiné une fois, puis déplacé et
-   teinté en CSS), lignes d'écran qui défilent, nombre en glitch */
-.stats-hero {
-  height: 460px; overflow: hidden; border: 2px solid var(--warm);
-  box-shadow: 0 0 0 6px var(--bg), 0 0 0 7px var(--rule), 0 0 40px rgba(200, 255, 58, 0.25);
+/* Bandeau du haut, le même sur toutes les pages : un écran de télé aux bords
+   sombres. Liquide (filtre SVG dessiné une fois, puis déplacé et teinté en CSS),
+   lignes d'écran qui défilent, nombre en glitch. Sur les pages de la collection,
+   majHabillage pose la couleur (--bandeau-couleur) ; sur les stats, vert acide */
+.stats-hero { position: relative; height: 344px; overflow: hidden; border: 2px solid var(--bandeau-couleur, var(--warm)); border-radius: 30px; }
+.stats-hero::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 110px 20px rgba(5, 9, 12, 0.85);
+}
+.bandeau-teinte { position: absolute; inset: 0; filter: hue-rotate(var(--bandeau-teinte, 0deg)); }
+/* Neige d'un instant quand on change de page, comme une télé qui zappe */
+.bandeau-neige {
+  position: absolute; inset: 0; z-index: 5; opacity: 0; pointer-events: none; animation: bandeau-zap 0.42s steps(6);
+  background: repeating-linear-gradient(var(--ink) 0 2px, var(--profond) 2px 5px, var(--cyan) 5px 6px, var(--profond) 6px 9px);
+}
+@keyframes bandeau-zap {
+  0% { opacity: 0.95; } 40% { opacity: 0.8; transform: translateY(-30px) scaleY(3); }
+  80% { opacity: 0.5; transform: translateY(20px) scaleY(1.4); }
 }
 .stats-liquide {
   position: absolute; left: -10%; top: -10%; width: 120%; height: 120%;
@@ -1892,22 +1894,25 @@ body.vue-stats { cursor: crosshair; }
   animation: stats-balaye 6s linear infinite; /* déplacé, pas redessiné : léger */
 }
 @keyframes stats-balaye { to { transform: translateY(40px); } }
+/* À côté de l'enseigne : point rouge « en direct », lieu, chaîne de la page */
 .stats-hero-coords {
-  position: absolute; left: 24px; top: 18px; z-index: 2; padding: 4px 8px; background: var(--profond); color: var(--ink);
-  font: 600 11px 'JetBrains Mono', monospace; letter-spacing: 0.14em;
+  position: absolute; left: 308px; top: 42px; z-index: 2; display: flex; align-items: center; gap: 8px;
+  padding: 4px 8px; background: var(--profond); color: var(--ink); font: 600 11px 'JetBrains Mono', monospace; letter-spacing: 0.14em;
 }
-.stats-hero-barres {
-  position: absolute; right: 250px; top: 26px; z-index: 2; width: 120px; height: 40px;
-  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 9px, var(--ink) 9px 12px, transparent 12px 13px);
+.stats-hero-coords::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--hot); animation: en-direct 1.6s steps(2) infinite; }
+@keyframes en-direct { 50% { opacity: 0.15; } }
+/* Le nombre, et son texte centré à côté ; dessous quand la place manque (à
+   droite, celle de l'autocollant) */
+.stats-hero-txt { position: absolute; left: 26px; right: 236px; bottom: 30px; z-index: 3; }
+.stats-hero-n { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin: 0; font-weight: 400; }
+.stats-raye {
+  position: relative; font: 190px/0.8 'Bungee', sans-serif; color: var(--ink);
+  text-shadow: -5px 0 var(--hot), 5px 0 var(--cyan), 0 0 30px rgba(0, 0, 0, 0.6);
 }
-.stats-hero-txt { position: absolute; left: 24px; right: 24px; bottom: 16px; z-index: 3; }
-.stats-hero-n { margin: 0; font-weight: 400; }
-.stats-hero-n .stats-raye {
-  position: relative; display: block; font: 250px/0.8 'Bungee', sans-serif; color: var(--ink);
-  text-shadow: -6px 0 var(--hot), 6px 0 var(--cyan), 0 0 30px rgba(0, 0, 0, 0.6);
-}
-.stats-hero-n .stats-raye::after {
-  content: attr(data-t); position: absolute; left: 0; top: 0; color: var(--warm); text-shadow: none;
+.stats-raye.bandeau-mot { font-size: clamp(56px, 8.5vw, 122px); }
+.stats-raye.bandeau-mot-long { font-size: clamp(40px, 5vw, 72px); text-wrap: balance; }
+.stats-raye::after {
+  content: attr(data-t); position: absolute; left: 0; top: 0; color: var(--bandeau-couleur, var(--warm)); text-shadow: none;
   clip-path: inset(100% 0 0 0); animation: stats-glitch 2.6s steps(1) infinite;
 }
 @keyframes stats-glitch {
@@ -1917,42 +1922,66 @@ body.vue-stats { cursor: crosshair; }
   94% { clip-path: inset(70% 0 10% 0); transform: translateX(-6px); }
 }
 .stats-hero-sous {
-  display: inline-block; margin-top: 14px; padding: 5px 10px; background: var(--warm); color: #161f25; transform: rotate(-1.5deg);
-  font: 700 12px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.14em;
+  padding: 9px 14px; background: var(--bandeau-couleur, var(--warm)); color: #161f25;
+  font: 700 15px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.14em;
 }
 .stats-autocollant {
-  position: absolute; right: 30px; top: 24px; z-index: 4; width: 190px;
+  position: absolute; right: 44px; top: 98px; z-index: 4; width: 172px;
   animation: stats-tourne 22s linear infinite; filter: drop-shadow(4px 6px 0 var(--profond));
 }
-.stats-autocollant circle { fill: var(--warm); }
+.stats-autocollant circle { fill: var(--bandeau-couleur, var(--warm)); }
 .stats-autocollant text { font: 700 13px 'JetBrains Mono', monospace; fill: #161f25; letter-spacing: 0.1em; text-transform: uppercase; }
 .stats-autocollant .stats-auto-gros { font: 44px 'Bungee', sans-serif; letter-spacing: 0; }
 @keyframes stats-tourne { to { transform: rotate(360deg); } }
-.stats-etoile { position: absolute; right: 250px; bottom: 30px; z-index: 4; width: 130px; animation: stats-tourne 18s linear infinite; }
+/* Étoile « record », sur la page stats */
+.stats-etoile { position: absolute; right: 250px; bottom: 44px; z-index: 4; width: 112px; animation: stats-tourne 18s linear infinite; }
 .stats-etoile polygon { fill: var(--hot); }
 .stats-etoile text { font: 22px 'Bungee', sans-serif; fill: #fff; }
-.stats-op { position: absolute; right: 40px; bottom: -40px; z-index: 2; width: 200px; animation: stats-tourne 26s linear infinite reverse; }
-.stats-op circle, .stats-pied svg circle { fill: none; stroke: var(--warm); stroke-width: 7; }
-@media (max-width: 760px) {
-  .stats-hero { height: 330px; }
-  .stats-hero-n .stats-raye { font-size: 120px; }
-  .stats-autocollant { width: 120px; right: 12px; top: 12px; }
-  .stats-etoile, .stats-hero-barres { display: none; }
-  .stats-op { width: 140px; }
+.stats-pied svg circle { fill: none; stroke: var(--warm); stroke-width: 7; }
+@media (max-width: 1150px) {
+  .stats-etoile { display: none; }
+  .stats-hero-sous { padding: 7px 12px; font-size: 12px; letter-spacing: 0.1em; }
 }
 
-/* Deux rubans de chantier en diagonale, qui défilent en sens inverse */
-/* (coupés au bord de la page, comme ceux du haut de la collection : inclinés, ils la débordaient) */
-.stats-rubans { height: 104px; margin: -8px -20px 0; overflow-x: clip; }
-.stats-ruban {
-  position: absolute; left: -4%; width: 108%; overflow: hidden; white-space: nowrap; padding: 9px 0;
+/* Deux bannières de chantier qui se croisent à cheval sur le bord bas du
+   bandeau et sortent du cadre jusqu'aux bords de la fenêtre : tes chiffres
+   (vert), tes derniers films vus (rose), en sens inverse */
+.rubans-haut { position: relative; z-index: 2; height: 92px; margin: -46px calc(50% - 50vw) 0; overflow-x: clip; pointer-events: none; }
+.stats-page .rubans-haut { margin-top: -68px; } /* 46 + l'écart de la grille des stats */
+.stats-hero[hidden] + .rubans-haut { margin-top: 10px; }
+.ruban-haut {
+  position: absolute; left: -2%; width: 104%; overflow: hidden; white-space: nowrap; padding: 8px 0;
   border-top: 2px solid var(--bg); border-bottom: 2px solid var(--bg);
-  font: 700 15px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em;
+  font: 700 13px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; color: #161f25;
 }
-.stats-ruban div { display: inline-block; animation: stats-defile 40s linear infinite; }
-.stats-ruban-1 { top: 12px; background: var(--warm); color: #161f25; transform: rotate(-3deg); }
-.stats-ruban-2 { top: 48px; background: var(--hot); color: #161f25; transform: rotate(2.5deg); }
-.stats-ruban-2 div { animation-direction: reverse; animation-duration: 50s; }
+/* Le texte est répété (textesRubans) : un quart de sa longueur, et ça boucle */
+.ruban-haut div { display: inline-block; animation: rubans-defile 70s linear infinite; }
+.ruban-haut-1 { top: 19px; background: var(--warm); transform: rotate(-1.6deg); z-index: 1; }
+.ruban-haut-2 { top: 38px; background: var(--hot); transform: rotate(1.2deg); }
+.ruban-haut-2 div { animation-direction: reverse; animation-duration: 60s; }
+@keyframes rubans-defile { to { transform: translateX(-25%); } }
+@media (max-width: 760px) {
+  .app { padding-top: 8px; }
+  .masthead { top: 18px; left: 18px; right: 20px; }
+  .wordmark { padding: 10px 12px 8px; font-size: 26px; border-width: 2px; border-radius: 8px; text-shadow: -2px 0 var(--hot), 2px 0 var(--cyan); }
+  .admin-btn { margin-top: 0; }
+  .stats-hero { height: 272px; margin: 0 -12px; border-radius: 22px; }
+  .stats-hero::before { box-shadow: inset 0 0 46px 8px rgba(5, 9, 12, 0.8); }
+  .stats-hero-coords { left: 162px; top: 22px; font-size: 9px; letter-spacing: 0.06em; }
+  .coords-lieu { display: none; }
+  .stats-hero-txt { left: 10px; right: 10px; bottom: 32px; }
+  .stats-hero-n { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
+  .stats-raye { font-size: 92px; }
+  .stats-raye.bandeau-mot { font-size: min(50px, 13.5vw); }
+  .stats-raye.bandeau-mot-long { font-size: 26px; }
+  .stats-hero-sous { max-width: 100%; padding: 5px 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9px; letter-spacing: 0.06em; }
+  .stats-autocollant { width: 96px; right: 14px; top: 70px; }
+  .rubans-haut { height: 78px; margin-top: -36px; }
+  .stats-page .rubans-haut { margin-top: -52px; }
+  .ruban-haut { font-size: 11px; padding: 6px 0; }
+  .ruban-haut-1 { top: 19px; transform: rotate(-3.5deg); }
+  .ruban-haut-2 { top: 28px; transform: rotate(2.8deg); }
+}
 @keyframes stats-defile { to { transform: translateX(-50%); } }
 
 /* Cartes chiffrées : bord holographique qui tourne, grand numéro en contour,
@@ -2194,20 +2223,18 @@ body.vue-stats { cursor: crosshair; }
    TOUT LE SITE EN STYLE « SIGNAL » (2026-11-24)
    ============================================================
    Le style de la page stats étendu au reste du site, à la demande du
-   propriétaire : fond à grille et grain, haut de page en vert acide, deux
-   rubans qui défilent, la page en quatre zones (bandeau, recherche,
-   réglages, films), un bandeau par page dessiné comme celui des stats
-   (#bandeau-page, textes posés par majHabillage), les infos du film posées
+   propriétaire : fond à grille et grain, la page en quatre zones (bandeau,
+   celui des stats, plus haut ; recherche ; réglages ; films), les infos du film posées
    sur le bas de l'affiche, des étiquettes « signal » en petit à l'intérieur
    des affiches, la fiche en polaroïd avec la note en duel, et le pied de
    page géant. Les couleurs sont dans :root. */
 @counter-style trois-chiffres { system: extends decimal; pad: 3 "0"; }
 
 /* Bloc sorti de l'écran (brancherHabillage, app.js) : ses animations sans fin
-   attendent. Pas les barres ni les anneaux des stats, qui grandissent une seule
-   fois : arrêtés au départ, ils resteraient vides */
+   attendent. Pas les barres ni les anneaux des stats, ni la neige du bandeau, qui
+   jouent une seule fois : arrêtés au départ, ils resteraient vides, ou enneigés */
 .hors-ecran, .hors-ecran::before, .hors-ecran::after,
-.hors-ecran *:not(.bar-fill, .month-bar, .rating-bar, .anneau-arc),
+.hors-ecran *:not(.bar-fill, .month-bar, .rating-bar, .anneau-arc, .bandeau-neige),
 .hors-ecran *::before, .hors-ecran *::after { animation-play-state: paused !important; }
 
 /* ---------- Fond : grille fine, grain de film, bords assombris (partout) */
@@ -2226,29 +2253,6 @@ body::after {
   background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45));
 }
 
-/* ---------- Haut de page : celui de la page stats, sur tout le site */
-.masthead { margin-bottom: 0; padding-bottom: 14px; border-bottom: 0; }
-body.vue-stats .masthead { margin-bottom: 32px; }
-.masthead .wordmark {
-  background: none; color: var(--warm); padding-left: 0; padding-right: 0; font-size: 26px;
-  text-shadow: -2px 0 var(--hot), 2px 0 var(--cyan);
-}
-.masthead .ast { color: var(--warm); }
-
-/* Deux rubans de chantier en diagonale sous le haut de page : tes chiffres
-   (vert) et tes derniers films vus (rose), qui défilent en sens inverse */
-.rubans-haut { position: relative; height: 92px; margin: 0 -20px 18px; overflow: hidden; }
-body.vue-stats .rubans-haut { display: none; }
-.ruban-haut {
-  position: absolute; left: -2%; width: 104%; overflow: hidden; white-space: nowrap; padding: 8px 0;
-  border-top: 2px solid var(--bg); border-bottom: 2px solid var(--bg);
-  font: 700 13px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; color: #161f25;
-}
-.ruban-haut div { display: inline-block; animation: stats-defile 70s linear infinite; }
-.ruban-haut-1 { top: 14px; background: var(--warm); transform: rotate(-1.6deg); z-index: 1; }
-.ruban-haut-2 { top: 46px; background: var(--hot); transform: rotate(1.2deg); }
-.ruban-haut-2 div { animation-direction: reverse; animation-duration: 90s; }
-
 /* ---------- Quatre zones bien séparées, de haut en bas :
    1. bandeau de la page
    2. recherche : barre pleine, sombre
@@ -2260,7 +2264,6 @@ body.vue-stats .rubans-haut { display: none; }
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 18px;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3);
 }
-@media (max-width: 480px) { .masthead .wordmark { font-size: 22px; } }
 /* ---------- Menu flottant : une icône par page (à voir, vus, découvrir,
    explorer, reco, stats), toujours à portée de pouce ; sous les fiches ouvertes.
    Fond de --profond légèrement transparent, sans flou (coûteux au défilement).
@@ -2338,31 +2341,6 @@ html { scroll-padding-bottom: 76px; }
   content: attr(data-t); position: absolute; left: 0; top: 0; right: 0; color: var(--warm); text-shadow: none;
   clip-path: inset(100% 0 0 0); animation: stats-glitch 3s steps(1) infinite;
 }
-
-/* ---------- Zone 1 : le bandeau de chaque page, comme celui des stats
-   (liquide, coordonnées, code-barres, autocollant qui tourne, étoile,
-   cercles), avec sa couleur, son motif et sa chaîne (ch. 02 à 06) */
-.bandeau-page {
-  --bandeau-couleur: var(--warm);
-  position: relative; height: 300px; margin: 26px 0 0; border-color: var(--bandeau-couleur);
-  box-shadow: 0 0 0 6px var(--bg), 0 0 0 7px var(--rule), 0 0 40px color-mix(in srgb, var(--bandeau-couleur) 30%, transparent);
-}
-.bandeau-page[hidden] { display: none; }
-.bandeau-teinte { position: absolute; inset: 0; filter: hue-rotate(var(--bandeau-teinte, 0deg)); }
-.bandeau-page .stats-hero-txt { bottom: 14px; }
-.bandeau-page .stats-raye { padding-top: 0.12em; font-size: 190px; }
-.bandeau-page .stats-raye::after { top: 0.12em; color: var(--bandeau-couleur); }
-.bandeau-page .stats-raye.bandeau-mot { font-size: clamp(56px, 10vw, 150px); }
-.bandeau-page .stats-raye.bandeau-mot-long { font-size: clamp(40px, 6.5vw, 96px); }
-.bandeau-page .stats-hero-sous { margin-top: 10px; background: var(--bandeau-couleur); }
-.bandeau-page .stats-autocollant { width: 160px; top: 20px; right: 26px; }
-.bandeau-page .stats-autocollant circle { fill: var(--bandeau-couleur); }
-.bandeau-page .stats-autocollant .stats-auto-gros { font-size: 40px; }
-.bandeau-page .stats-etoile { width: 112px; right: 220px; bottom: 22px; }
-.bandeau-page .stats-etoile text { font-size: 20px; }
-.bandeau-page .stats-op { width: 170px; bottom: -56px; }
-.bandeau-page .stats-op circle { stroke: var(--bandeau-couleur); }
-.bandeau-page .stats-hero-barres { right: 210px; top: 22px; }
 
 /* Zone 4 : un trait vert et l'étiquette des films accrochée dessous */
 .results-header { margin: 30px 0 26px; padding: 0; border-top: 3px solid var(--warm); }
@@ -2666,21 +2644,9 @@ body.vue-stats .footer::before { display: none; }
 @media (max-width: 760px) {
   body::before, body::after { display: none; }
   .modal-title[data-t]::after, .person-name[data-t]::after { display: none; }
-  .rubans-haut { height: 80px; margin: 0 -20px 12px; }
-  .ruban-haut { font-size: 11px; padding: 6px 0; }
-  .ruban-haut-2 { top: 42px; }
   .grid { gap: 14px 12px; }
   .filter-bar { margin-top: 24px; padding: 10px; }
   .filter-panel, #discover-header, #explorer-header { padding: 22px 12px 12px; }
-  .bandeau-page { height: 220px; margin-top: 22px; }
-  .bandeau-page .stats-hero-txt { left: 14px; right: 14px; bottom: 12px; }
-  .bandeau-page .stats-raye { font-size: 88px; }
-  .bandeau-page .stats-raye.bandeau-mot { font-size: 46px; }
-  .bandeau-page .stats-raye.bandeau-mot-long { font-size: 30px; }
-  .bandeau-page .stats-hero-sous { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 9px; }
-  .bandeau-page .stats-hero-coords { left: 12px; top: 12px; font-size: 9px; }
-  .bandeau-page .stats-autocollant { width: 92px; right: 10px; top: 10px; }
-  .bandeau-page .stats-op { display: none; }
   .card .meta { padding: 34px 8px 7px; }
   .card-title { font-size: 12.5px; }
   .card-year, .card-director { font-size: 9px; }

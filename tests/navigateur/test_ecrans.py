@@ -32,6 +32,7 @@ class Ecrans(Banc):
         self.page.click('.explorer-cat[data-cat="now_playing"]')
         self.page.fill('#discover-search', 'affiche 3')
         self.page.wait_for_timeout(3500)
+        self.attendre(lambda: self.titres(), 5)  # un ordinateur chargé affiche plus tard
         self.assertEqual(self.page.input_value('#discover-search'), 'affiche 3')
         self.assertEqual(self.titres(), ['À l’affiche 3'])
 

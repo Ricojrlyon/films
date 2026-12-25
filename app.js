@@ -2714,7 +2714,7 @@ function renderStats() {
   const nbReals = films => new Set(films.flatMap(realsDe)).size;
 
   // Haut de la page : nombre de films vus, et bandeau qui défile (le même
-  // texte répété : il boucle sans à-coup en glissant de la moitié de sa longueur)
+  // texte répété : il boucle sans à-coup en glissant du quart de sa longueur)
   const plusAncien = [...perYear.keys()].filter(y => y.startsWith('avant ')).sort()[0];
   document.getElementById('stats-hero-nombre').textContent = vus.length;
   document.getElementById('stats-hero-sous').textContent = `film${vus.length > 1 ? 's' : ''} vus${plusAncien ? ' · depuis ' + plusAncien : ''}`;
@@ -2722,9 +2722,9 @@ function renderStats() {
   const heures = tout.heures.toLocaleString('fr-FR');
   const morceaux = [`${vus.length} films vus`, `${heures} heures`, `${virgule(tout.note || 0)} / 10`,
     `${tout.coeurs} coups de cœur`, `${nbReals(vus)} réals`, genreTete ? `${genreTete[0]} en tête` : '', `${vusThisYear.length} films en ${CY}`].filter(Boolean);
-  // (quatre fois : la moitié qui défile dépasse la largeur d'un grand écran)
-  document.getElementById('stats-ticker').textContent = (morceaux.join(' ✦ ') + ' ✦ ').repeat(4);
-  document.getElementById('stats-ticker-2').textContent = `★ stats ★ ton année ★ cinéma ★ ${vusThisYear.length} films en ${CY} `.repeat(10);
+  // (assez de fois pour que les trois quarts restants couvrent un très grand écran)
+  document.getElementById('stats-ticker').textContent = (morceaux.join(' ✦ ') + ' ✦ ').repeat(8);
+  document.getElementById('stats-ticker-2').textContent = `★ stats ★ ton année ★ cinéma ★ ${vusThisYear.length} films en ${CY} `.repeat(24);
   document.getElementById('stats-hero-nombre').dataset.t = vus.length;
   document.getElementById('stats-auto-n').textContent = vus.length;
   document.getElementById('stats-auto-cercle').textContent = `★ ${vus.length} films vus ★ ${heures} heures de cinéma `.repeat(2);
@@ -5912,10 +5912,10 @@ function repeindreVueCourante() {
 // ============================================================
 // HABILLAGE « SIGNAL » DES PAGES (2026-11-24)
 // ============================================================
-// Le style de la page stats sur tout le site : deux rubans sous le haut de
-// page (tes chiffres, tes derniers vus), un bandeau par page dessiné comme
-// celui des stats (couleur, motif du liquide et « chaîne » propres à chaque
-// page), et les numéros des fiches (N°594 : dans « vus » triés par date, le
+// Le haut de page est un écran de télé : l'enseigne « *films » et le cadenas
+// posés dessus, deux bannières qui défilent (tes chiffres, tes derniers films
+// vus) à cheval sur son bord bas ; couleur, motif du liquide et « chaîne »
+// propres à chaque page. Et les numéros des fiches (N°594 : dans « vus » triés par date, le
 // plus récent porte le numéro le plus haut). Tout est recalculé à chaque
 // changement de la grille (majHabillage, branché par brancherHabillage).
 const BANDEAU_CATEGORIES = {
@@ -5930,7 +5930,7 @@ const phraseLyon = n => n === 0 ? 'aucun de tes à voir à lyon' : `${n} de tes 
 // Contenu du bandeau d'une page ; null : pas de bandeau (filmographie).
 // Sans effet de bord (testé sans navigateur). ctx : categorie, salles
 // (nombre de salles suivies), tri (libellé), recherche, cartes (affiches
-// affichées), dejaLa (dont déjà dans la collection), baseReco (films aimés
+// affichées), baseReco (films aimés
 // pris pour la Reco), maintenant (Date), aLyon(id)
 function donneesBandeau(vue, films, ctx) {
   const vus = films.filter(f => f.user?.statut === 'vu');
@@ -5944,38 +5944,37 @@ function donneesBandeau(vue, films, ctx) {
     const heures = nb(Math.round(avoir.reduce((s, f) => s + (f.runtime || 0), 0) / 60));
     return { ch: '02', couleur: 'var(--cyan)', teinte: 150, graine: 3, gros: String(avoir.length), mot: false,
       sous: 'à voir · dans l’ordre où tu les as ajoutés', n: String(lyonN), l: 'à lyon',
-      anneau: anneau(`★ ${phraseLyon(lyonN)} ★ ${heures} heures à voir`), e1: heures, e2: 'heures' };
+      anneau: anneau(`★ ${phraseLyon(lyonN)} ★ ${heures} heures à voir`) };
   }
   if (vue === 'vu') {
     const coeurs = vus.filter(f => f.user.favorite).length;
     const heures = Math.round(vus.reduce((s, f) => s + (f.runtime || 0), 0) / 60);
     return { ch: '03', couleur: 'var(--hot)', teinte: 0, graine: 7, gros: nb(vus.length), mot: false,
       sous: 'films vus · du plus récent au plus ancien', n: String(coeurs), l: 'coups de cœur',
-      anneau: anneau(`★ ${coeurs} coups de cœur ★ ${nb(heures)} heures`),
-      e1: 'en ' + an, e2: String(vus.filter(f => String(f.user.date_vue || '').startsWith(String(an))).length) };
+      anneau: anneau(`★ ${coeurs} coups de cœur ★ ${nb(heures)} heures`) };
   }
   if (vue === 'discover') {
     const [mot, sous] = BANDEAU_CATEGORIES[ctx.categorie] || ['découvrir', ''];
     return { ch: '04', couleur: 'var(--warm)', teinte: 220, graine: 23, gros: mot, mot: true,
       sous: 'découvrir · ' + (ctx.categorie === 'lyon' ? ctx.salles + ' ' : '') + sous,
-      n: String(ctx.cartes), l: 'films', anneau: anneau(`★ ${ctx.cartes} films ★ ${ctx.tri}`),
-      e1: 'collec', e2: String(ctx.dejaLa) };
+      n: String(ctx.cartes), l: 'films', anneau: anneau(`★ ${ctx.cartes} films ★ ${ctx.tri}`) };
   }
   if (vue === 'explorer') {
     return { ch: '05', couleur: 'var(--orange)', teinte: 300, graine: 31,
       gros: ctx.recherche ? '« ' + ctx.recherche + ' »' : 'explorer', mot: true, sous: 'explorer · tout tmdb',
       n: ctx.recherche ? String(ctx.cartes) : '?', l: ctx.recherche ? 'résultats' : 'cherche',
-      anneau: anneau('★ films ★ séries ★ réals ★ tout tmdb'), e1: 'tout', e2: 'tmdb' };
+      anneau: anneau('★ films ★ séries ★ réals ★ tout tmdb') };
   }
   if (vue === 'reco') {
     return { ch: '06', couleur: '#a98be0', teinte: 80, graine: 47, gros: String(ctx.cartes), mot: false,
       sous: 'pour toi · ' + MOIS_FR[mois] + ' ' + an, n: String(ctx.baseReco), l: 'films aimés',
-      anneau: anneau(`★ basé sur ${ctx.baseReco} films aimés ★ renouvelé chaque mois`), e1: MOIS_COURT[mois], e2: String(an) };
+      anneau: anneau(`★ basé sur ${ctx.baseReco} films aimés ★ renouvelé chaque mois`) };
   }
   return null;
 }
 
-// Rubans sous le haut de page : tes chiffres, puis tes derniers films vus
+// Bannières du bandeau : tes chiffres, puis tes derniers films vus. Répétés 8 et
+// 4 fois : elles glissent du quart de leur longueur, et le reste couvre l'écran
 function textesRubans(films, aLyonFn) {
   const vus = films.filter(f => f.user?.statut === 'vu');
   const avoir = films.filter(f => f.user?.statut === 'a_voir');
@@ -5988,8 +5987,8 @@ function textesRubans(films, aLyonFn) {
   // tableau commence par le plus récent ajout)
   const derniers = vus.filter(f => /^\d{4}/.test(f.user.date_vue || ''))
     .sort((a, b) => String(b.user.date_vue).localeCompare(String(a.user.date_vue))).slice(0, 10);
-  return [(morceaux.join(' ✦ ') + ' ✦ ').repeat(4),
-    ('derniers vus ▸ ' + derniers.map(f => displayTitle(f.id, f.title)).join(' ✦ ') + ' ✦ ').repeat(3)];
+  return [(morceaux.join(' ✦ ') + ' ✦ ').repeat(8),
+    (derniers.map(f => displayTitle(f.id, f.title)).join(' ✦ ') + ' ✦ ').repeat(4)];
 }
 
 function majHabillage() {
@@ -6007,7 +6006,6 @@ function majHabillage() {
     tri: (document.getElementById('discover-sort').selectedOptions[0] || {}).textContent || '',
     recherche: document.getElementById('explorer-search').value.trim(),
     cartes: grid.querySelectorAll('.card').length,
-    dejaLa: grid.querySelectorAll('.card.in-collection').length,
     baseReco: vue === 'reco' ? pickRecoSources().sources.length : 0,
     maintenant: new Date(), aLyon,
   });
@@ -6016,13 +6014,19 @@ function majHabillage() {
   const b = document.getElementById('bandeau-page');
   // Films pas arrivés : bandeau vide retiré, le message se voit sans défiler
   b.hidden = !c || !!grid.querySelector('.films-absents');
+  document.body.classList.toggle('sans-bandeau', b.hidden); // l'enseigne n'est plus posée dessus
   if (c && state.films.length) {
     b.style.setProperty('--bandeau-couleur', c.couleur);
     b.style.setProperty('--bandeau-teinte', c.teinte + 'deg');
     // Autre graine, autre motif du liquide (redessiné une fois par page)
     const turb = b.querySelector('feTurbulence');
     if (turb.getAttribute('seed') !== String(c.graine)) turb.setAttribute('seed', c.graine);
-    ecrire('bandeau-coords', 'lat 45.76 · long 4.83 · ch. ' + c.ch);
+    if (document.getElementById('bandeau-coords').textContent !== 'ch. ' + c.ch) {
+      ecrire('bandeau-coords', 'ch. ' + c.ch);
+      // Autre chaîne : un instant de neige (un élément neuf rejoue son animation)
+      const neige = b.querySelector('.bandeau-neige');
+      neige.replaceWith(neige.cloneNode());
+    }
     const gros = document.getElementById('bandeau-gros');
     ecrire('bandeau-gros', c.gros);
     gros.dataset.t = c.gros;
@@ -6032,8 +6036,6 @@ function majHabillage() {
     ecrire('bandeau-auto-n', c.n);
     ecrire('bandeau-auto-l', c.l);
     ecrire('bandeau-anneau', c.anneau);
-    ecrire('bandeau-e1', c.e1);
-    ecrire('bandeau-e2', c.e2);
   }
   // Numéros des fiches (compteur CSS « fiche ») : à rebours dans « vus »
   // triés par date, depuis le nombre de films de la liste

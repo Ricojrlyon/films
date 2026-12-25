@@ -21,7 +21,7 @@ class StatsSignal(Banc):
 
     def haut_signal(self):
         self.assertEqual(self.style('.wordmark', 'color'), ACIDE)
-        self.assertEqual(self.style('.wordmark', 'backgroundColor'), 'rgba(0, 0, 0, 0)')
+        self.assertEqual(self.style('.wordmark', 'borderTopColor'), ACIDE)
         self.assertEqual(self.style('.tab.active', 'backgroundColor'), ACIDE)
 
     def test_haut_de_page_en_style_signal_partout(self):
@@ -33,15 +33,16 @@ class StatsSignal(Banc):
         self.page.wait_for_timeout(300)
         self.assertTrue(self.js('document.body.classList.contains("vue-stats")'))
         self.haut_signal()
-        # Les rubans du haut de la collection laissent la place à ceux des stats
-        self.assertEqual(self.style('.rubans-haut', 'display'), 'none')
+        # Les bannières de la collection laissent la place à celles des stats
+        visibles = '[...document.querySelectorAll(".rubans-haut")].map(e => e.offsetHeight > 0)'
+        self.assertEqual(self.js(visibles), [False, True])
         # Retour à la collection par le menu (le site recule d'une étape),
         # puis « suivant » (les stats) et « précédent » (la collection)
         self.page.click('.tab[data-view="a_voir"]')
         self.page.wait_for_timeout(400)
         self.assertFalse(self.js('document.body.classList.contains("vue-stats")'))
         self.haut_signal()
-        self.assertNotEqual(self.style('.rubans-haut', 'display'), 'none')
+        self.assertEqual(self.js(visibles), [True, False])
         self.page.go_forward()
         self.attendre(lambda: self.js('document.body.classList.contains("vue-stats")'))
         self.assertTrue(self.js('document.body.classList.contains("vue-stats")'))
@@ -75,7 +76,7 @@ class StatsSignal(Banc):
         vus = self.js('state.films.filter(f => f.user?.statut === "vu").length')
         self.assertEqual(self.js('document.getElementById("stats-hero-nombre").textContent'), str(vus))
         self.assertIn('%d films vus' % vus, self.js('document.getElementById("stats-ticker").textContent'))
-        self.assertEqual(self.js('document.querySelector(".stats-rubans").getAttribute("aria-hidden")'), 'true')
+        self.assertEqual(self.js('document.querySelector("#stats-page .rubans-haut").getAttribute("aria-hidden")'), 'true')
         self.assertIn(',', self.js('document.querySelectorAll("#stats-numbers .stat-card-value")[2].textContent'), 'note moyenne à la française')
         self.assertEqual(self.js('document.querySelectorAll(".stats-page.active .chart-section").length'), 13)
 
