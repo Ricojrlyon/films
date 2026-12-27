@@ -2655,6 +2655,18 @@ function refreshStats() {
   }
 }
 
+// Page stats ouverte : ses blocs sont mis en page un par un, un par image
+// affichée. Tous d'un coup, un téléphone restait figé près d'une seconde, au
+// moment où l'on commence à défiler
+let moisARefaire = false; // « par mois » mesure sa place : dessiné quand son bloc est là
+function blocStatsSuivant() {
+  const bloc = document.querySelector('#stats-page.active > .attente');
+  if (!bloc) { chargerAnnee().catch(() => {}); return; } // tout est là : les stories, prêtes avant l'appui
+  bloc.classList.remove('attente');
+  if (moisARefaire) renderMonthsChart();
+  requestAnimationFrame(() => setTimeout(blocStatsSuivant));
+}
+
 // Chiffres clés d'une liste de films vus (tous, ou ceux d'une année). La note
 // est une moyenne sur 10 (null sans film noté) : les crans ne sont pas
 // équidistants (2/4/6/8/9,5/10), moyenner leurs numéros ne voudrait rien dire.
@@ -2761,7 +2773,6 @@ function renderStats() {
     b.addEventListener('click', () => goToVusWithFilters(JSON.parse(b.dataset.go))));
 
   renderYearReview();
-  renderMonthsChart();
   renderYearChart();
   renderRatingDist();
   renderGenreRatingChart();
@@ -2774,6 +2785,7 @@ function renderStats() {
   renderGenderBalance();
   renderYearBest();
   wireStatsClicks();
+  renderMonthsChart(); // en dernier : il mesure la page
 }
 
 // ---- Bilan de l'année ----
@@ -2862,26 +2874,13 @@ function renderYearReview() {
   // son nom (sinon elle pouvait commencer la ligne suivante)
   const liens = items => items.map(([texte, filtres], i) =>
     `<span class="yr-lien-bloc">${lien(texte, filtres)}${i < items.length - 1 ? ',' : ''}</span>`).join(' ');
-  // Tour du monde, deux façons de compter les pays de l'année :
-  // - production : les pays qui ont produit les films (TMDB) ;
-  // - réals : les pays de naissance des réalisateur·rices (dirCountriesOf ;
-  //   TMDB ne connaît pas toujours le lieu de naissance : ces films-là sont
-  //   signalés, sans compter).
-  // Pour chacune, les pays qu'aucun film vu avant cette année ne comptait
-  // (« avant 2022 » compris), 8 nommés au plus, chacun cliquable : les films
-  // de l'année venus de ce pays (filtres « pays du film », « pays du·de la réal »).
-  const tour = ({ n, nouveaux }, cle) => {
-    const reste = nouveaux.length > 8 ? ` et ${nouveaux.length - 8} autre${nouveaux.length - 8 > 1 ? 's' : ''}` : '';
-    return { n, nouveaux: nouveaux.length ? liens(nouveaux.slice(0, 8).map(c => [escapeHtml(c), { yearvu: Y, [cle]: c }])) + reste : '' };
-  };
-  const prod = tour(d.production, 'country'), nes = tour(d.naissance, 'dirCountry');
-  if (prod.n || nes.n) {
-    const sansNaissance = fs.filter(f => f.director && !dirCountriesOf(f).length).length;
-    const ligne = texte => `<span class="yr-fact-ligne">${texte}</span>`;
-    faits.push(fait('tour du monde', `${prod.n} pays de production · réals nés dans ${nes.n} pays`, null,
-      ligne(prod.nouveaux ? `nouveaux en production : ${prod.nouveaux}` : 'aucun nouveau pays de production') +
-      ligne(nes.nouveaux ? `nouveaux pour les réals : ${nes.nouveaux}` : 'aucun nouveau pays de naissance') +
-      (sansNaissance ? ligne(`naissance inconnue pour ${sansNaissance} film${sansNaissance > 1 ? 's' : ''}`) : '')));
+  // Tour du monde : les pays qui ont produit les films de l'année, et ceux où
+  // sont nés les réals. Deux lignes, comme les autres cadres : les nouveaux pays
+  // sont nommés dans les stories de l'année
+  const prod = d.production;
+  if (prod.n) {
+    const k = prod.nouveaux.length;
+    faits.push(fait('tour du monde', `${prod.n} pays`, null, `${k ? `dont ${k} nouveau${k > 1 ? 'x' : ''} · ` : ''}réals nés dans ${d.naissance.n} pays`));
   }
   const acteurs = d.acteurs;
   if (acteurs.length) {
@@ -2922,7 +2921,6 @@ function renderYearReview() {
     ${flop.length ? `<div class="modal-section-label">flop ${flop.length} de ${Y}</div><div class="year-review-top year-review-flop">${flopHtml}</div>` : ''}`;
   root.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => goToVusWithFilters(JSON.parse(el.dataset.go))));
   document.getElementById('annee-ouvrir').addEventListener('click', () => ouvrirAnnee(Y));
-  chargerAnnee().catch(() => {}); // prêt avant l'appui
   root.querySelectorAll('[data-film-id]').forEach(el => {
     el.addEventListener('click', () => openModalFromCard(el.dataset.filmId));
     if (el.getAttribute('role') === 'button') el.addEventListener('keydown', e => {
@@ -2932,6 +2930,9 @@ function renderYearReview() {
 }
 
 function renderMonthsChart() {
+  const scroller = document.getElementById('months-scroll');
+  moisARefaire = !!scroller.closest('.attente');
+  if (moisARefaire) return;
   // Films per month (only "vu" with full YYYY-MM date)
   const buckets = new Map();
   for (const f of state.films) {
@@ -2960,7 +2961,6 @@ function renderMonthsChart() {
   // Largeur réelle en pixels (rien n'est étiré, les textes gardent leur
   // forme) : toute la place disponible, et au moins 14 px par mois ; au-delà,
   // le graphique défile à l'horizontale (.months-scroll)
-  const scroller = document.getElementById('months-scroll');
   const n = months.length;
   const W = Math.max(scroller.clientWidth || 1000, n * 14), H = 220;
   const padLeft = 4, padRight = 4, padTop = 16, padBottom = 28;
@@ -2981,7 +2981,16 @@ function renderMonthsChart() {
     const y = padTop + innerH - barH;
     const [yr, mo] = d.key.split('-');
     const isCurrent = d.count === max;
-    bars += `<rect class="month-bar" data-key="${d.key}" data-count="${d.count}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${Math.max(1, barH).toFixed(2)}" fill="${isCurrent ? 'url(#mois-degrade-record)' : 'url(#mois-degrade)'}" mask="url(#mois-masque)"/>`;
+    // La barre à toucher (invisible), puis ses rayures : 4 px sur 6, alignées
+    // d'une barre à l'autre. Un masque par barre faisait la même chose, mais
+    // chacun avait la taille du graphique : le défilement ramait sur téléphone
+    let traits = '';
+    for (let s = Math.floor(y / 6) * 6; s < padTop + innerH; s += 6) {
+      const haut = Math.max(s, y), bas = Math.min(s + 4, padTop + innerH);
+      if (bas > haut) traits += `M${x.toFixed(2)} ${haut.toFixed(2)}h${barW.toFixed(2)}V${bas.toFixed(2)}h-${barW.toFixed(2)}z`;
+    }
+    bars += `<rect class="month-bar" data-key="${d.key}" data-count="${d.count}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${Math.max(1, barH).toFixed(2)}" fill="none" pointer-events="all"/>
+      <path d="${traits}" fill="url(#mois-degrade${isCurrent ? '-record' : ''})" pointer-events="none"/>`;
     if (isCurrent && !recordTxt) recordTxt = `<text class="mois-record" x="${(x + barW / 2).toFixed(2)}" y="${(y - 6).toFixed(2)}" text-anchor="middle">record ✦ ${d.count}</text>`;
     // Year marker on January or at first month
     if (mo === '01' || lastYear === null) {
@@ -3008,12 +3017,10 @@ function renderMonthsChart() {
     <defs>
       <linearGradient id="mois-degrade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#36c9ff"/><stop offset="1" stop-color="#c8ff3a"/></linearGradient>
       <linearGradient id="mois-degrade-record" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ff3d6e"/></linearGradient>
-      <pattern id="mois-rayures" width="8" height="6" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="#fff"/></pattern>
-      <mask id="mois-masque" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#mois-rayures)"/></mask>
     </defs>
     ${yearLines}
     ${maxLine}
-    ${bars}
+    <g class="mois-barres">${bars}</g>
     ${recordTxt}
     ${yearLabels}
   `;
@@ -3588,21 +3595,22 @@ function openModalFromCard(filmId) {
 // devient la valeur du filtre. Idempotent (ne recâble pas une ligne déjà faite,
 // donc le graphe « par année » garde son propre câblage).
 let vusIndex = null; // textes normalisés des films vus, le temps d'un rendu des stats
+let vusComptes = {}; // films vus par genre, par pays, par pays du réal : de même
+const valeursVus = { genre: f => [...new Set(f.genres || [])], country: f => paysDeProduction(f), dirCountry: f => paysDeNaissance(f) };
 // Combien de films vus le clic ouvrira (dit par l'infobulle). Pour une personne,
 // la recherche trouve aussi ses films dans l'autre rôle : plus que la barre.
 function countVusMatching(filterKey, val) {
   const vus = state.films.filter(f => f.user?.statut === 'vu');
-  if (filterKey === 'genre') return vus.filter(f => (f.genres || []).includes(val)).length;
-  if (filterKey === 'country') return vus.filter(f => f.country &&
-    f.country.split(' · ').map(c => countryFr(c.trim())).includes(val)).length;
-  if (filterKey === 'dirCountry') return vus.filter(f => dirCountriesOf(f).includes(val)).length;
+  if (valeursVus[filterKey]) {
+    vusComptes[filterKey] = vusComptes[filterKey] || new Map(compter(vus.flatMap(valeursVus[filterKey])));
+    return vusComptes[filterKey].get(val) || 0;
+  }
   if (filterKey === 'search') {
     const q = normSearch(val);
     // Textes des vus normalisés une seule fois par rendu des stats (50 lignes
     // × 581 films × 4 textes : 116 000 normalisations, la page figeait ~0,5 s sur téléphone)
-    vusIndex = vusIndex || vus.map(f => [f.title, f.original_title, f.director, (f.cast || []).join(' ')]
-      .map(t => normSearch(t || '')));
-    return vusIndex.filter(ts => ts.some(t => t && t.includes(q))).length;
+    vusIndex = vusIndex || vus.map(f => normSearch([f.title, f.original_title, f.director, (f.cast || []).join(' ')].join(' | ')));
+    return vusIndex.filter(t => t.includes(q)).length;
   }
   return null;
 }
@@ -3627,7 +3635,7 @@ function wireBarRowsClick(rootId, filterKey) {
 
 // Toutes les stats « catégorie » deviennent des points d'entrée vers les vus.
 function wireStatsClicks() {
-  vusIndex = null; // la collection a pu changer depuis le dernier rendu
+  vusIndex = null; vusComptes = {}; // la collection a pu changer depuis le dernier rendu
   wireBarRowsClick('genre-rating-chart', 'genre');
   wireBarRowsClick('genre-chart', 'genre');
   wireBarRowsClick('origin-chart', 'country');
@@ -5706,9 +5714,17 @@ function showPage(name) {
   document.body.classList.toggle('vue-stats', name === 'stats');
   document.getElementById('stats-page').classList.toggle('active', name === 'stats');
   majMenu();
-  if (name === 'stats' && statsDirty) {
-    renderStats();
+  if (name === 'stats') {
+    // Le haut et le bilan d'abord, les autres blocs ensuite (blocStatsSuivant).
+    // Retour par « précédent » : tous d'un coup, pour retrouver la même position
+    [...document.querySelectorAll('#stats-page > .chart-section')].slice(1).forEach(b => {
+      b.classList.remove('arrive');
+      b.classList.toggle('attente', !navApplying);
+    });
+    if (statsDirty) renderStats();
     statsDirty = false;
+    if (moisARefaire) renderMonthsChart();
+    requestAnimationFrame(() => setTimeout(blocStatsSuivant));
   }
   // Retour par « précédent » : navApply remet ensuite la position d'avant
   if (!navApplying) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6051,20 +6067,24 @@ function majHabillage() {
 function brancherHabillage() {
   new MutationObserver(majHabillage).observe(document.getElementById('grid'), { childList: true });
   document.getElementById('explorer-search').addEventListener('input', majHabillage);
-  // Un bloc sorti de l'écran s'arrête de bouger (.hors-ecran, style.css) et
+  // Un bloc sorti de l'écran ne bouge plus (.hors-ecran, style.css) et
   // repart juste avant d'y revenir : les stats défilaient par à-coups sur
   // téléphone, avec 26 animations sans fin, vues ou non
   if (!('IntersectionObserver' in window)) return;
-  const guetteur = new IntersectionObserver(
-    vus => vus.forEach(v => v.target.classList.toggle('hors-ecran', !v.isIntersecting)), { rootMargin: '100px' });
+  const guetteur = new IntersectionObserver(vus => vus.forEach(v => {
+    v.target.classList.toggle('hors-ecran', !v.isIntersecting);
+    // Ses barres grandissent alors (.arrive), sauf s'il est déjà sous les yeux
+    // (défilement très rapide, retour à la page) : elles y sont, pleines
+    if (v.isIntersecting && v.boundingClientRect.top >= window.innerHeight) v.target.classList.add('arrive');
+  }), { rootMargin: '100px' });
   document.querySelectorAll('.rubans-haut, #bandeau-page, #stats-page > *, .footer').forEach(b => guetteur.observe(b));
 }
 
 // ============================================================
 // TON ANNÉE EN FILMS : les chiffres, et l'ouverture des écrans
 // ============================================================
-// Les écrans façon stories sont à part (annee.js, annee.css) : demandés quand
-// le bilan s'affiche, ils ne pèsent rien au démarrage. Leurs adresses, avec leur
+// Les écrans façon stories sont à part (annee.js, annee.css) : demandés une fois
+// la page stats affichée, ils ne pèsent rien au démarrage. Leurs adresses, avec leur
 // numéro de version, sont sur #annee-backdrop (index.html).
 const anneeFichiers = {}; // adresse : promesse
 function chargerAnnee() {

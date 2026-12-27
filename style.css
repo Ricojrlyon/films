@@ -781,9 +781,7 @@ a.watch-logo:hover { border-color: var(--warm); }
 }
 .yr-lien:hover { text-decoration-color: var(--ink-soft); }
 .yr-lien-bloc { white-space: nowrap; }
-.yr-fact-ligne { display: block; }
-.yr-fact-ligne + .yr-fact-ligne { margin-top: 3px; }
-.year-review-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 20px; }
+.year-review-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-rows: 1fr; gap: 8px; margin-bottom: 20px; } /* tous de la même taille */
 .yr-fact {
   display: flex; flex-direction: column; gap: 3px;
   text-align: left; font: inherit; color: var(--ink);
@@ -925,8 +923,8 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
   height: 220px;
   display: block;
 }
-.month-bar { transition: opacity 0.15s; }
-.month-bar:hover { opacity: 0.8; }
+.month-bar + path { transition: opacity 0.15s; }
+.month-bar:hover + path { opacity: 0.8; }
 .months-tooltip {
   position: absolute;
   top: 6px;
@@ -1694,6 +1692,7 @@ body.vue-stats { cursor: crosshair; }
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 @keyframes stats-flotte { to { transform: translate(30px, -50px) rotate(40deg) scale(1.1); } }
 
+#stats-page > .attente { display: none; } /* bloc pas encore mis en page (blocStatsSuivant, app.js) */
 /* Grille de la page : panneaux espacés, numérotés en grand 07, 08…
    après les 6 cartes chiffrées (01 à 06) */
 .stats-page.active {
@@ -1893,13 +1892,19 @@ body.vue-stats { cursor: crosshair; }
 }
 @keyframes stats-vague { to { transform: translateX(30px); } } /* déplacée, pas redessinée */
 
-/* Barres en pilules hachurées et lumineuses, qui se remplissent à l'ouverture */
+/* Barres en pilules hachurées et lumineuses, qui se remplissent */
 #stats-page .bar-row { padding: 6px 0; border-radius: 0; border-bottom: 0; }
 #stats-page .bar-row .bar-track { height: 14px; background: rgba(255, 255, 255, 0.04); border-radius: 999px; overflow: hidden; }
 #stats-page .bar-row .bar-fill {
-  border-radius: 999px; transform-origin: left; animation: stats-avance 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  border-radius: 999px; transform-origin: left;
   background: repeating-linear-gradient(-45deg, var(--warm) 0 6px, #a6d92a 6px 12px); box-shadow: 0 0 12px rgba(200, 255, 58, 0.5);
 }
+/* Barres et anneaux grandissent quand leur bloc arrive à l'écran (.arrive,
+   brancherHabillage). « backwards », pas « both » : une animation finie qui garde
+   son dernier état garde aussi sa couche en mémoire, une par barre */
+#stats-page .arrive .bar-row .bar-fill { animation: stats-avance 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) backwards; }
+#stats-page .arrive :is(.mois-barres, .rating-bar) { animation: stats-pousse 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) backwards; }
+#stats-page .arrive .anneau-arc { animation: stats-arc 2s cubic-bezier(0.2, 0.9, 0.2, 1) 0.3s backwards; }
 @keyframes stats-avance { from { transform: scaleX(0); } }
 #stats-page .bar-row .bar-fill.hot { background: repeating-linear-gradient(-45deg, var(--hot) 0 6px, #d92c58 6px 12px); box-shadow: 0 0 12px rgba(255, 61, 110, 0.5); }
 #year-chart .bar-row .bar-fill.hot { background: repeating-linear-gradient(-45deg, var(--warm) 0 6px, #a6d92a 6px 12px); box-shadow: 0 0 12px rgba(200, 255, 58, 0.5); }
@@ -1910,7 +1915,7 @@ body.vue-stats { cursor: crosshair; }
 #stats-page .gender-col:last-child .gender-col-label { color: var(--femme); }
 
 /* Par mois : barres en dégradé rayé (motif dans le SVG), qui poussent */
-#stats-page .month-bar { transform-box: fill-box; transform-origin: bottom; animation: stats-pousse 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.mois-barres { transform-box: fill-box; transform-origin: bottom; }
 @keyframes stats-pousse { from { transform: scaleY(0); } }
 #months-chart { filter: drop-shadow(0 0 6px rgba(200, 255, 58, 0.35)); }
 #stats-page .mois-record { font: 700 10px 'JetBrains Mono', monospace; fill: var(--hot); }
@@ -1918,7 +1923,7 @@ body.vue-stats { cursor: crosshair; }
 /* Distribution des notes : colonnes de points lumineux, ♥ qui bat */
 #stats-page .rating-dist { margin-top: 30px; }
 #stats-page .rating-bar {
-  border-radius: 0; transform-origin: bottom; animation: stats-pousse 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  border-radius: 0; transform-origin: bottom;
   background: radial-gradient(circle, var(--warm) 3px, transparent 3.5px) 0 0 / 10px 10px; filter: drop-shadow(0 0 6px rgba(200, 255, 58, 0.6));
 }
 #stats-page .rating-bar.fav, #stats-page .rating-bar:hover {
@@ -2010,7 +2015,7 @@ body.vue-stats { cursor: crosshair; }
 .parite-anneaux .anneau-fond { fill: none; stroke: var(--homme); stroke-width: 18; }
 .parite-anneaux .anneau-arc {
   fill: none; stroke: var(--femme); stroke-width: 18; stroke-linecap: round; stroke-dasharray: var(--c);
-  stroke-dashoffset: calc(var(--c) * (1 - var(--p) / 100)); animation: stats-arc 2s cubic-bezier(0.2, 0.9, 0.2, 1) 0.3s both;
+  stroke-dashoffset: calc(var(--c) * (1 - var(--p) / 100));
   filter: drop-shadow(0 0 8px rgba(109, 195, 148, 0.8));
 }
 .parite-anneaux .anneau-arc.interieur { stroke: #9bffbf; }
@@ -2070,12 +2075,13 @@ body.vue-stats { cursor: crosshair; }
    page géant. Les couleurs sont dans :root. */
 @counter-style trois-chiffres { system: extends decimal; pad: 3 "0"; }
 
-/* Bloc sorti de l'écran (brancherHabillage, app.js) : ses animations sans fin
-   attendent. Pas les barres ni les anneaux des stats, ni la neige du bandeau, qui
-   jouent une seule fois : arrêtés au départ, ils resteraient vides, ou enneigés */
+/* Bloc sorti de l'écran (brancherHabillage, app.js) : ses animations sans fin sont
+   retirées (en pause, chacune garderait sa couche en mémoire). Pas les barres ni les
+   anneaux des stats, ni la neige du bandeau, qui jouent une seule fois : elles
+   rejoueraient au retour du bloc */
 .hors-ecran, .hors-ecran::before, .hors-ecran::after,
-.hors-ecran *:not(.bar-fill, .month-bar, .rating-bar, .anneau-arc, .bandeau-neige),
-.hors-ecran *::before, .hors-ecran *::after { animation-play-state: paused !important; }
+.hors-ecran *:not(.bar-fill, .mois-barres, .rating-bar, .anneau-arc, .bandeau-neige),
+.hors-ecran *::before, .hors-ecran *::after { animation: none !important; }
 
 /* ---------- Fond : grille fine, grain de film, bords assombris (partout) */
 body {
@@ -2458,13 +2464,17 @@ body.vue-stats .footer::before { display: none; }
 /* Téléphone (en fin de fichier, pour passer après les règles de la page) : rien qui oblige à redessiner la page en continu (sinon des
    morceaux restent vides pendant le défilement, constaté le 2026-11-24) :
    ni grain ni assombrissement, ni formes, bandeau et cartes figés, glitch
-   seulement sur le grand nombre du haut */
+   seulement sur le grand nombre du haut ; ni halo autour des graphiques */
 @media (max-width: 760px) {
   body::before, body::after, .stats-formes { display: none; }
   .stats-liquide { animation: none; will-change: auto; }
   #stats-numbers .stat-card { animation: none; }
   #stats-page .stat-card-value[data-t]::after { display: none; }
-  #months-chart { filter: none; }
+  #months-chart, .parite-anneaux .anneau-arc, #year-best .year-best-poster { filter: none; }
+  #stats-page .rating-bar, #stats-page .rating-bar.fav, #stats-page .rating-bar:hover { filter: none; }
+  #stats-page .bar-row .bar-track { overflow: visible; } /* une découpe arrondie par barre coûtait cher, pour un halo invisible */
+  #stats-page .bar-row .bar-fill { box-shadow: none !important; }
+  .stats-geant { color: rgba(200, 255, 58, 0.16); -webkit-text-stroke: 0; } /* un contour aussi grand figeait le défilement */
   #stats-page .annee-ouvrir { animation: none; }
   #stats-page .annee-ouvrir-play { animation: none; }
   /* Mise en page sur téléphone */

@@ -109,21 +109,18 @@ class StatsCliquables(Banc):
         self.ctx.route('**/films.json*', lambda route, req: route.fulfill(body=corps, content_type='application/json'))
         self.stats()
         fait = self.page.locator('#year-review .yr-fact').filter(has_text='tour du monde')
-        self.assertEqual(fait.locator('.yr-fact-value').text_content(), '3 pays de production · réals nés dans 2 pays')
-        lignes = fait.locator('.yr-fact-ligne')
-        self.assertEqual(lignes.nth(0).locator('.yr-lien').all_text_contents(), ['Bhoutan', 'Mongolie'])
-        self.assertEqual(lignes.nth(1).locator('.yr-lien').all_text_contents(), ['Bhoutan'])
-        self.assertEqual(lignes.nth(2).text_content(), 'naissance inconnue pour 1 film')
-        # Chaque virgule reste collée à son pays (pas de virgule en début de ligne)
-        self.assertEqual(lignes.nth(0).locator('.yr-lien-bloc').all_text_contents(), ['Bhoutan,', 'Mongolie'])
-        lignes.nth(0).locator('.yr-lien').first.click()
-        self.assertEqual(self.arrivee(), 1)
-        self.assertEqual(self.filtres(), {'yearvu': '2099', 'country': 'Bhoutan'})
-        self.page.go_back()
-        self.attendre(lambda: self.js('document.getElementById("stats-page").classList.contains("active")'))
-        lignes.nth(1).locator('.yr-lien').first.click()
-        self.assertEqual(self.arrivee(), 1)
-        self.assertEqual(self.filtres(), {'yearvu': '2099', 'dirCountry': 'Bhoutan'})
+        self.assertEqual(fait.locator('.yr-fact-value').text_content(), '3 pays')
+        self.assertEqual(fait.locator('.yr-fact-detail').text_content(), 'dont 2 nouveaux · réals nés dans 2 pays')
+
+    def test_temps_forts_tous_de_la_meme_taille(self):
+        # Chaque année a ses cadres (ex aequo, titres longs…) : tous pareils, textes entiers
+        self.stats()
+        for annee in self.page.locator('#year-review-years button').all_text_contents():
+            self.page.click('#year-review-years button[data-year="%s"]' % annee)
+            cadres = self.js('[...document.querySelectorAll("#year-review .yr-fact")].map(e => [e.offsetWidth, e.offsetHeight, e.scrollHeight > e.clientHeight])')
+            self.assertGreater(len(cadres), 6, annee)
+            self.assertEqual(len({(l, h) for l, h, _ in cadres}), 1, '%s : %s' % (annee, cadres))
+            self.assertFalse(any(coupe for _, _, coupe in cadres), annee)
 
     def test_filtres_realise_par_et_premier_role(self):
         self.ouvrir()

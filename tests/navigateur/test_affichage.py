@@ -143,6 +143,8 @@ class Affichage(Banc):
         corps = json.dumps(donnees, ensure_ascii=False)
         self.ctx.route('**/films.json*', lambda route, req: route.fulfill(body=corps, content_type='application/json'))
         self.stats()
+        # « Par mois » s'affiche juste après le haut de la page
+        self.attendre(lambda: self.js('document.getElementById("months-axis").textContent') != '')
         puces = self.js('document.getElementById("months-axis").textContent.replace(/\\s+/g, " ")')
         self.assertIn('2021 mois inconnus', puces)
         self.assertRegex(puces, r'2025 \d+,\d/mois')
@@ -151,7 +153,7 @@ class Affichage(Banc):
         self.assertNotIn('novembre', fait)
         self.assertIn('3 films sur 4', fait)
         self.page.click('#annee-ouvrir')
-        self.attendre(lambda: self.js('!!annee'))
+        self.attendre(lambda: self.js('document.getElementById("annee-backdrop").classList.contains("open")'))
         self.assertEqual(self.js('annee.d.moisTop'), -1, 'écran des mois affiché sans les mois')
 
 
@@ -165,7 +167,7 @@ class AffichageTelephone(Affichage):
         self.js('chargerAnnee()')
         for y in ('2022', '2023', '2024', '2025', '2026'):
             self.js('ouvrirAnnee("%s")' % y)
-            self.attendre(lambda: self.js('!!annee'))
+            self.attendre(lambda: self.js('document.getElementById("annee-backdrop").classList.contains("open")'))
             r = self.js('''(async () => { const fautes = [], b = e => e.getBoundingClientRect(), tete = document.getElementById('annee-tete');
                 const plume = document.createElement('canvas').getContext('2d');
                 await document.fonts.ready;

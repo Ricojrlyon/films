@@ -37,16 +37,67 @@ def rien_ne_bouge_hors_de_l_ecran(self):
     self.assertIn('running', self.js(bandeau))
     self.js('window.scrollTo({ top: 3000, behavior: "instant" });0')
     # Attendu, pas mesuré à un instant fixe : un ordinateur chargé réagit plus tard
-    etat = lambda e: self.attendre(lambda: set(self.js(bandeau)) == {e}, 5)
-    self.assertTrue(etat('paused'), 'le bandeau bouge encore')
+    etat = lambda e: self.attendre(lambda: set(self.js(bandeau)) == e, 5)
+    self.assertTrue(etat(set()), 'le bandeau bouge encore')
     self.assertTrue(self.attendre(lambda: self.js(SANS_FIN)[1] == 0, 5), 'animations hors de l\'écran, au milieu des stats')
     self.js('window.scrollTo({ top: 0, behavior: "instant" });0')
-    self.assertTrue(etat('running'), 'le bandeau ne repart pas')
+    self.assertTrue(etat({'running'}), 'le bandeau ne repart pas')
+
+
+# Stats au défilement : ce qui les faisait ramer sur téléphone (2026-12-27), 192
+# couches graphiques gardées en mémoire et tout mis en page d'un coup
+def stats_legeres(self):
+    self.ouvrir()
+    # Les blocs du bas arrivent un par un : pas tous là à la première image
+    self.assertGreater(self.js('showPage("stats"); document.querySelectorAll("#stats-page > .attente").length'), 8)
+    self.assertTrue(self.attendre(lambda: self.js('document.querySelectorAll("#stats-page > .attente").length') == 0, 8), 'blocs jamais affichés')
+    # « Par mois », dessiné à son tour, a la largeur de sa place, sans masque
+    largeurs = self.js('[document.getElementById("months-chart").getBoundingClientRect().width, document.getElementById("months-scroll").clientWidth, document.querySelectorAll(".month-bar").length * 14]')
+    self.assertAlmostEqual(largeurs[0], max(largeurs[1:]), delta=1)
+    self.assertEqual(self.js('document.querySelectorAll("#months-chart mask, #months-chart [mask]").length'), 0)
+    # Rien ne grandit hors de l'écran ; en arrivant, les barres grandissent, puis
+    # ne laissent rien derrière elles
+    croissance = '''document.getAnimations().filter(a => ["stats-pousse", "stats-avance", "stats-arc"].includes(a.animationName)).length'''
+    self.assertEqual(self.js(croissance), 0)
+    haut = self.js('document.getElementById("months-chart").closest(".chart-section").getBoundingClientRect().top + scrollY - innerHeight')
+    self.js('window.scrollTo({ top: %d, behavior: "instant" });0' % (haut - 200))
+    self.page.wait_for_timeout(200)
+    self.js('window.scrollTo({ top: %d, behavior: "instant" });0' % (haut - 50))
+    self.assertTrue(self.attendre(lambda: self.js(croissance) > 0, 3), 'les barres ne grandissent pas')
+    self.assertTrue(self.attendre(lambda: self.js(croissance) == 0, 5), 'animations finies encore en mémoire')
+    # Bloc atteint d'un bond, déjà sous les yeux : barres pleines tout de suite
+    self.js('document.getElementById("genre-chart").scrollIntoView({ block: "center", behavior: "instant" });0')
+    self.page.wait_for_timeout(200)
+    self.assertFalse(self.js('document.getElementById("genre-chart").closest(".chart-section").classList.contains("arrive")'))
+    self.assertEqual(self.erreurs, [])
+
+
+# « Précédent » vers les stats : tout est là d'emblée, à la même position
+def stats_retour_a_la_position(self):
+    self.ouvrir()
+    self.page.click('.tab[data-page="stats"]')
+    self.attendre(lambda: self.js('document.querySelectorAll("#stats-page > .attente").length') == 0, 8)
+    self.js('document.getElementById("genre-chart").scrollIntoView({ block: "center", behavior: "instant" });0')
+    self.page.wait_for_timeout(300)
+    y = self.js('scrollY')
+    self.page.locator('#genre-chart .bar-row').first.click()
+    # Les films s'affichent et la page remonte en glissant : retour une fois en haut
+    self.attendre(lambda: self.js('!document.body.classList.contains("vue-stats") && scrollY === 0'), 8)
+    self.page.go_back()
+    self.attendre(lambda: self.js('document.body.classList.contains("vue-stats")'))
+    self.assertEqual(self.js('document.querySelectorAll("#stats-page > .attente").length'), 0)
+    self.assertTrue(self.attendre(lambda: abs(self.js('scrollY') - y) < 3, 3), '%s au lieu de %s' % (self.js('scrollY'), y))
 
 
 class Performance(Banc):
     def test_M51_rien_ne_bouge_hors_de_l_ecran(self):
         rien_ne_bouge_hors_de_l_ecran(self)
+
+    def test_stats_legeres(self):
+        stats_legeres(self)
+
+    def test_stats_retour_a_la_position(self):
+        stats_retour_a_la_position(self)
 
     def test_P3_images_de_la_fiche_a_la_taille_affichee(self):
         self.ouvrir()
@@ -102,6 +153,12 @@ class PerformanceTelephone(Banc):
 
     def test_M51_rien_ne_bouge_hors_de_l_ecran(self):
         rien_ne_bouge_hors_de_l_ecran(self)
+
+    def test_stats_legeres(self):
+        stats_legeres(self)
+
+    def test_stats_retour_a_la_position(self):
+        stats_retour_a_la_position(self)
 
     def test_P5_la_page_ne_saute_pas_au_chargement(self):
         self.ctx.add_init_script(OBSERVATEUR)
