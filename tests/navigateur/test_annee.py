@@ -1,45 +1,58 @@
 # « Ton année en films » (2026-11-24) : écrans plein écran façon stories,
-# ouverts par le bouton du bilan de l'année (TMDB simulé, banc.py).
+# ouverts par le bouton du bilan de l'année (TMDB simulé, banc.py). Leur code
+# (annee.js, annee.css) n'est demandé qu'avec la page Stats.
 import unittest
 from banc import Banc
+
+ECRANS = ['ouverture', 'films', 'heures', 'temps', 'salle', 'mois', 'tableau', 'genres', 'parite', 'monde', 'verdict', 'film', 'carte', 'recap']
 
 
 class TonAnnee(Banc):
     def ouvrir_annee(self, duree=None):
         self.ouvrir()
+        self.aller_aux_stats()
+        self.page.click('#annee-ouvrir')
+        self.attendre(self.ouverte)
         if duree:
-            self.js('ANNEE_DUREE = %d' % duree)
+            self.js('annee.ecrans.forEach(e => { e.duree = %d; }); anneeMontrer(0)' % duree)
+
+    def aller_aux_stats(self):
         self.page.click('.tab[data-page="stats"]')
         self.attendre(lambda: self.js('!!document.getElementById("annee-ouvrir")'))
-        self.page.click('#annee-ouvrir')
-        self.attendre(lambda: self.js('document.getElementById("annee-backdrop").classList.contains("open")'))
 
     def ecran(self):
         return self.js('annee && annee.i')
 
+    # L'écran affiché (celui d'avant reste dessous le temps de la transition)
+    def affiche(self, selecteur):
+        return self.js('document.querySelector(".annee-ecran:not(.parti) %s").textContent' % selecteur)
+
     def ouverte(self):
         return self.js('document.getElementById("annee-backdrop").classList.contains("open")')
 
-    def test_dix_ecrans_et_les_chiffres_du_bilan(self):
+    def test_les_ecrans_et_les_chiffres_du_bilan(self):
         self.ouvrir_annee()
-        self.assertEqual(self.js('annee.ecrans.length'), 10)
-        self.assertEqual(self.js('document.querySelectorAll("#annee-barres i").length'), 10)
+        self.assertEqual(self.js('annee.ecrans.map(e => e.id)'), ECRANS)
+        self.assertEqual(self.js('document.querySelectorAll("#annee-barres i").length'), len(ECRANS))
         # Les chiffres de l'écran « films » sont ceux du bilan de la même année
         films = self.js('annee.d.films')
         self.assertEqual(films, self.js('state.films.filter(f => f.user?.statut === "vu" && (f.user.date_vue || "").startsWith(yearReviewYear)).length'))
         self.page.click('#annee-suiv')
-        self.page.wait_for_timeout(1500)  # le nombre a fini de défiler
-        self.assertIn('%d films vus en' % films, self.js('document.querySelector(".annee-etiquette").textContent'))
+        # Le nombre est en affiches, et aussi en chiffres, lisible
+        self.attendre(lambda: self.affiche('.films-ligne > b') == str(films))
+        self.assertEqual(self.affiche('.films-ligne > b'), str(films))
+        self.assertIn('films vus', self.affiche('.films-ligne'))
         self.assertIn('%d films vus' % films, self.js('document.getElementById("annee-annonce").textContent'))
         self.assertEqual(self.erreurs, [])
 
-    def test_aucun_blocage_de_securite_sur_les_dix_ecrans(self):
+    def test_aucun_blocage_de_securite_sur_tous_les_ecrans(self):
         violations = []
         self.page.on('console', lambda m: 'Content Security Policy' in m.text and violations.append(m.text[:120]))
         self.ouvrir_annee()
-        for _ in range(10):
+        for _ in ECRANS[1:]:
             self.page.click('#annee-suiv')
             self.page.wait_for_timeout(200)
+        self.assertEqual(self.ecran(), len(ECRANS) - 1)
         self.assertEqual(violations, [])
         self.assertEqual(self.erreurs, [])
 
@@ -82,7 +95,7 @@ class TonAnnee(Banc):
         # Le dernier écran ne passe pas plus loin, et ses boutons marchent
         self.js('anneePause(false); anneeMontrer(annee.ecrans.length - 1)')
         self.page.wait_for_timeout(1200)
-        self.assertEqual(self.ecran(), 9)
+        self.assertEqual(self.ecran(), len(ECRANS) - 1)
         self.page.click('[data-annee-action="revoir"]')
         self.assertEqual(self.ecran(), 0)
         self.js('anneeMontrer(annee.ecrans.length - 1)')
@@ -93,11 +106,11 @@ class TonAnnee(Banc):
         self.page.emulate_media(reduced_motion='reduce')
         self.ouvrir_annee(duree=300)
         self.page.click('#annee-suiv')
+        # Tout est en place d'emblée : nombre final, rien d'invisible
+        self.assertEqual(self.affiche('.films-ligne > b'), str(self.js('annee.d.films')))
+        self.assertEqual(self.js('getComputedStyle(document.querySelector(".annee-ecran:not(.parti) .films-ligne")).opacity'), '1')
         self.page.wait_for_timeout(1500)
         self.assertEqual(self.ecran(), 1, 'pas d\'avancée automatique')
-        # Tout est en place d'emblée : nombres finaux, rien d'invisible
-        self.assertEqual(self.js('document.querySelector(".annee-etiquette .annee-compte").textContent'), str(self.js('annee.d.films')))
-        self.assertEqual(self.js('getComputedStyle(document.querySelector(".annee-etiquette")).opacity'), '1')
 
     def test_glisser_sur_telephone(self):
         self.ouvrir_annee()
@@ -109,6 +122,61 @@ class TonAnnee(Banc):
         self.assertEqual(self.ecran(), 1)
         self.page.evaluate(glisse, 120)
         self.assertEqual(self.ecran(), 0)
+
+    def test_rester_appuye_met_en_pause(self):
+        self.ouvrir_annee()
+        z = self.page.locator('#annee-suiv').bounding_box()
+        self.page.mouse.move(z['x'] + z['width'] / 2, z['y'] + z['height'] / 2)
+        self.page.mouse.down()
+        self.attendre(lambda: self.js('annee.pause'))
+        self.assertTrue(self.js('annee.pause'))
+        self.page.mouse.up()
+        self.assertFalse(self.js('annee.pause'), 'relâcher reprend')
+        self.assertEqual(self.ecran(), 0, 'sans changer d\'écran')
+        self.page.click('#annee-suiv')
+        self.assertEqual(self.ecran(), 1, 'l\'appui suivant marche')
+
+    def test_toutes_les_annees_s_ouvrent(self):
+        self.ouvrir()
+        self.aller_aux_stats()
+        self.js('chargerAnnee()')
+        for y in ('2022', '2023', '2024', '2025', '2026'):
+            self.js('ouvrirAnnee("%s")' % y)
+            self.attendre(self.ouverte)
+            self.assertEqual(self.js('annee.d.annee'), y)
+            for i in range(self.js('annee.ecrans.length')):
+                self.js('anneeMontrer(%d)' % i)
+            self.js('fermerAnnee()')
+        self.assertEqual(self.erreurs, [])
+
+    def test_code_des_stories_demande_seulement_aux_stats(self):
+        demandes = []
+        self.page.on('request', lambda q: '/annee.' in q.url and demandes.append(q.url.split('/')[-1].split('?')[0]))
+        self.ouvrir()
+        self.page.wait_for_timeout(500)
+        self.assertEqual(demandes, [], 'rien au démarrage')
+        self.aller_aux_stats()
+        self.attendre(lambda: len(demandes) == 2)
+        self.page.click('#annee-ouvrir')
+        self.attendre(self.ouverte)
+        self.assertEqual(sorted(demandes), ['annee.css', 'annee.js'], 'une seule fois chacun')
+
+    def test_stories_injoignables_puis_nouvel_essai(self):
+        for fichier in ('annee.js', 'annee.css'):
+            with self.subTest(fichier):
+                motif = '**/%s*' % fichier
+                self.page.route(motif, lambda r: r.abort())
+                self.ouvrir()
+                self.aller_aux_stats()
+                self.page.click('#annee-ouvrir')
+                self.attendre(lambda: 'stories' in self.js('document.body.innerText'))
+                self.assertIn('tes stories n\'ont pas pu se charger', self.js('document.body.innerText'))
+                self.assertFalse(self.ouverte())
+                self.page.unroute(motif)
+                self.page.click('#annee-ouvrir')
+                self.attendre(self.ouverte)
+                self.assertTrue(self.ouverte(), 'la connexion revenue, le bouton marche')
+        self.assertEqual(self.erreurs, [])
 
 
 class TonAnneeTelephone(TonAnnee):

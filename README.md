@@ -1,6 +1,6 @@
 # \*films · ma collection de films
 
-Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni serveur : `index.html`, `style.css`, `app.js` (JavaScript sans librairie). Les données sont dans `films.json`, lu et écrit depuis le navigateur par l'API GitHub. Les fiches viennent de TMDB.
+Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni serveur : `index.html`, `style.css`, `app.js` (JavaScript sans librairie), et `annee.js`, `annee.css` pour les stories de l'année. Les données sont dans `films.json`, lu et écrit depuis le navigateur par l'API GitHub. Les fiches viennent de TMDB.
 
 ## Fonctionnalités
 
@@ -11,7 +11,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Explorer** : recherche dans tout TMDB (films, séries, personnes), mêmes filtres que Découvrir.
 - **Reco** : 24 films proches de tes films aimés récents, renouvelés chaque mois, la moitié réalisés par des femmes quand c'est possible.
 - **Stats** : chiffres clés, bilan de l'année (top 5, flop 5, tour du monde), par mois, par année, notes, genres, pays (une coproduction compte pour chacun), tops réals et acteurs, parité, tes coups de cœur. Presque tout est cliquable et ouvre les films vus correspondants.
-- **Ton année en films** : bouton du bilan, 10 écrans animés façon stories.
+- **Ton année en films** : bouton du bilan, 14 écrans animés façon stories (12 pour une année sans mois de visionnage).
 - **Style « signal »** sur tout le site : vert acide, grain, glitch. Le haut de page est un seul bloc, le même partout : un écran de télé avec le nom du site en enseigne, le cadenas, la couleur et les chiffres de la page (`majHabillage`), et deux bannières qui défilent (tes chiffres, tes derniers films vus) croisées sur son bord bas. Un petit menu flottant en bas de l'écran, légèrement transparent, une icône par page (à voir, vus, découvrir, explorer, reco, stats), reste visible partout. La page se lit en quatre zones : bandeau, recherche, réglages, films. Les infos du film sont posées sur l'affiche, les étiquettes restent à l'intérieur. La fiche montre un polaroïd et les notes en duel. Sur téléphone, rien ne redessine la page en continu ; partout, un bloc hors de l'écran arrête ses animations (`.hors-ecran`).
 - **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher.
 - **Application** : s'installe sur l'écran d'accueil (manifeste et icône « \*F » vert acide décalé de rose et de bleu, comme l'aperçu de partage et l'icône d'onglet). Le bouton « précédent » referme ce qui a été ouvert en dernier.
@@ -21,6 +21,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `style.css`, `app.js` | Le site |
+| `annee.js`, `annee.css` | Les stories « ton année en films », chargées seulement avec la page Stats |
 | `films.json` | La base de données vivante |
 | `cinemas_lyon.json` | Écrit chaque jour par le robot |
 | `fonts/` | Les 4 polices (licence OFL), `polices.css` |
@@ -31,9 +32,9 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 ## Règles à respecter
 
 - **Pousser ensemble** les fichiers modifiés, en un seul envoi.
-- **Numéros de version** : à chaque changement de `style.css` ou `app.js`, augmenter `?v=…` dans `index.html` et pousser `index.html` avec. Pour une nouvelle icône ou un nouvel aperçu, augmenter aussi le `?v=` des images (`index.html` et `manifest.webmanifest`).
+- **Numéros de version** : à chaque changement de `style.css`, `app.js`, `annee.js` ou `annee.css`, augmenter `?v=…` dans `index.html` et pousser `index.html` avec. Pour une nouvelle icône ou un nouvel aperçu, augmenter aussi le `?v=` des images (`index.html` et `manifest.webmanifest`).
 - **Ne jamais pousser** une copie locale de `films.json` ou `cinemas_lyon.json` : ce sont les données vivantes du dépôt.
-- **Sécurité (CSP d'`index.html`)** : seul `app.js` exécute du code (pas de `<script>` ni d'`onclick` dans la page), styles seulement dans `style.css` (les attributs `style=` sont permis). Toute nouvelle ressource externe doit être ajoutée à la CSP.
+- **Sécurité (CSP d'`index.html`)** : seuls `app.js` et `annee.js` exécutent du code (pas de `<script>` ni d'`onclick` dans la page), styles seulement dans `style.css` et `annee.css` (les attributs `style=` sont permis). Toute nouvelle ressource externe doit être ajoutée à la CSP.
 - Tout texte venant de TMDB ou de `films.json` passe par `escapeHtml`, toute adresse par `safeUrl`.
 - Mettre ce README à jour à chaque changement, en restant court.
 
@@ -64,12 +65,12 @@ Un film : `id` (`movie-123`), `tmdb_id`, `type`, titres, `year`, `release_date`,
 ## Tests
 
 ```
-node --test tests/*.test.mjs                                   # fonctions d'app.js et style.css
+node --test tests/*.test.mjs                                   # fonctions du JavaScript, et styles
 python -m unittest discover -s .github/scripts -p "test_*.py"  # robots, sans réseau
 python -m unittest discover -s tests/navigateur                # écrans dans un vrai navigateur (Playwright)
 ```
 
-Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub, et les chiffres des Stats y sont recalculés à part depuis `films.json`. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant. `tests/styles.test.mjs` refuse un réglage de `style.css` remplacé plus bas, une couleur ou une classe inutilisée : modifier la règle existante plutôt que d'en ajouter une.
+Les tests navigateur simulent TMDB (`tests/navigateur/banc.py`) et bloquent toute écriture vers GitHub ; le mode édition y est testé avec un faux GitHub, et les chiffres des Stats y sont recalculés à part depuis `films.json`. `FILMS_APP_JS`, `FILMS_STYLE_CSS`, `FILMS_ANNEE_JS`, `FILMS_ANNEE_CSS`, `FILMS_INDEX_HTML=<chemin>` font tester une autre copie. Chaque correction arrive avec un test qui échouait avant. `tests/styles.test.mjs` refuse, dans les deux feuilles de style, un réglage remplacé plus bas, une couleur ou une classe inutilisée : modifier la règle existante plutôt que d'en ajouter une.
 
 ## En local
 

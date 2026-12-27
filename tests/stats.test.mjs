@@ -141,9 +141,53 @@ test('M7.3 : le bilan et « ton année en films » donnent le même mois à éga
   const vus = ['2025-05', '2025-05', '2025-02', '2025-02'].map((date, i) => vu({ titre: 'F' + i, date, annee: 2025, note: 3 }));
   app.state.films = vus;
   const cases = {};
-  ctx.document = { getElementById: id => (cases[id] ||= { innerHTML: '', querySelectorAll: () => [], addEventListener() {} }) };
+  ctx.document = { getElementById: id => (cases[id] ||= { innerHTML: '', dataset: {}, querySelectorAll: () => [], addEventListener() {} }),
+    createElement: () => ({}), head: { appendChild() {} } };
   ctx.renderYearReview();
   const d = ctx.donneesAnnee(vus, '2025');
   assert.equal(d.moisTop, 1);
   assert.match(cases['year-review'].innerHTML, /mois le plus chargé<\/span><span class="yr-fact-value">février · 2 films/);
+});
+
+// ---- Les écrans de « ton année en films » (annee.js)
+const ECRANS = ['ouverture', 'films', 'heures', 'temps', 'salle', 'mois', 'tableau', 'genres', 'parite', 'monde', 'verdict', 'film', 'carte', 'recap'];
+const ecransDe = (ctx, films, Y) => {
+  const d = ctx.donneesAnnee(films, Y);
+  return ctx.anneeEcrans(d, ctx.donneesStories(d, ctx.donneesAnnee(films, String(Y - 1))));
+};
+
+test('A2 : les 14 stories, dans l\'ordre, pour chaque année de la collection', () => {
+  const { ctx, app } = chargerApp();
+  const films = JSON.parse(fs.readFileSync(new URL('../films.json', import.meta.url), 'utf8')).films;
+  app.state.films = films;
+  const vus = films.filter(f => f.user?.statut === 'vu');
+  const annees = [...new Set(vus.map(f => (f.user.date_vue || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))];
+  assert.ok(annees.length >= 5);
+  for (const Y of annees) {
+    const d = ctx.donneesAnnee(vus, Y), ecrans = ecransDe(ctx, vus, Y), ids = [...ecrans.map(e => e.id)];
+    assert.deepEqual(ids, ECRANS.filter(i => ids.includes(i)), Y);
+    // Sans mois fiables, ni roue des mois ni tableau du meilleur de chaque mois
+    if (ctx.moisFiables(d.liste)) assert.deepEqual(ids, ECRANS, Y);
+    else assert.ok(!ids.includes('mois') && !ids.includes('tableau'), Y);
+    for (const e of ecrans) assert.doesNotMatch(e.html + e.resume, /undefined|NaN|null|\[object/, `${Y}, ${e.id}`);
+  }
+});
+
+test('A2 : le nombre de films est aussi écrit en chiffres sous le nombre en affiches', () => {
+  const { ctx, app } = chargerApp();
+  for (const n of [3, 42, 107]) {
+    const vus = Array.from({ length: n }, (_, i) => vu({ titre: 'F' + i, date: '2025-0' + (1 + i % 9), annee: 2025, note: 3, affiche: 'https://image.tmdb.org/t/p/w500/a.jpg' }));
+    app.state.films = vus;
+    const html = ecransDe(ctx, vus, '2025').find(e => e.id === 'films').html;
+    const ligne = html.slice(html.indexOf('films-ligne')).replace(/<[^>]*>/g, ' ');
+    assert.match(ligne, new RegExp(`\\b${n}\\b`));
+  }
+});
+
+test('A2 : tous les pays de la collection et des listes du site ont leur place sur le globe', () => {
+  const { ctx, app } = chargerApp();
+  const films = JSON.parse(fs.readFileSync(new URL('../films.json', import.meta.url), 'utf8')).films;
+  const noms = new Set([...films.flatMap(f => [...app.paysDeProduction(f)]), ...Object.values(app.COUNTRY_FR)]);
+  assert.deepEqual([...noms].filter(p => !app.ANNEE_PAYS[p]), []);
+  for (const [lat, lon] of Object.values(app.ANNEE_PAYS)) assert.ok(Math.abs(lat) <= 90 && Math.abs(lon) <= 180);
 });

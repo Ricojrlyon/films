@@ -2922,6 +2922,7 @@ function renderYearReview() {
     ${flop.length ? `<div class="modal-section-label">flop ${flop.length} de ${Y}</div><div class="year-review-top year-review-flop">${flopHtml}</div>` : ''}`;
   root.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => goToVusWithFilters(JSON.parse(el.dataset.go))));
   document.getElementById('annee-ouvrir').addEventListener('click', () => ouvrirAnnee(Y));
+  chargerAnnee().catch(() => {}); // prêt avant l'appui
   root.querySelectorAll('[data-film-id]').forEach(el => {
     el.addEventListener('click', () => openModalFromCard(el.dataset.filmId));
     if (el.getAttribute('role') === 'button') el.addEventListener('keydown', e => {
@@ -6060,19 +6061,28 @@ function brancherHabillage() {
 }
 
 // ============================================================
-// TON ANNÉE EN FILMS : écrans plein écran façon stories (2026-11-24)
+// TON ANNÉE EN FILMS : les chiffres, et l'ouverture des écrans
 // ============================================================
-// Ouvert par le bouton du bilan de l'année. 10 écrans dessinés sur une toile
-// de 300 × 640, agrandie à la taille de l'écran (annee-toile, transform) :
-// ouverture, films, heures, sorties de l'année et rattrapages, mois, film de
-// l'année, genres, parité, tour du monde, récapitulatif. Chaque écran dure
-// ANNEE_DUREE (la barre du haut se remplit, puis l'écran suivant) ; toucher
-// la droite avance, la gauche recule, glisser aussi ; flèches, Espace (pause),
-// Échap (fermer) ; « précédent » ferme. Avec « réduire les animations » :
-// ni animation, ni avancée automatique.
-// Les données viennent de donneesAnnee (pure, testée) ; mêmes règles que le
-// bilan (genreReal, genreRole, notesSelonGenreReal, countryFr, dirCountriesOf).
+// Les écrans façon stories sont à part (annee.js, annee.css) : demandés quand
+// le bilan s'affiche, ils ne pèsent rien au démarrage. Leurs adresses, avec leur
+// numéro de version, sont sur #annee-backdrop (index.html).
+const anneeFichiers = {}; // adresse : promesse
+function chargerAnnee() {
+  const demander = (balise, adresse, attributs) => anneeFichiers[adresse] || (anneeFichiers[adresse] = new Promise((ok, ko) => {
+    const el = Object.assign(document.createElement(balise), attributs);
+    el.onload = ok;
+    el.onerror = () => { delete anneeFichiers[adresse]; el.remove(); ko(new Error(adresse)); }; // nouvel essai au prochain appui
+    document.head.appendChild(el);
+  }));
+  const { js, css } = document.getElementById('annee-backdrop').dataset;
+  return Promise.all([demander('link', css, { rel: 'stylesheet', href: css }), demander('script', js, { src: js })]);
+}
+function ouvrirAnnee(Y) {
+  chargerAnnee().then(() => montrerAnnee(Y), () => showToast('tes stories n\'ont pas pu se charger. vérifie ta connexion, puis réessaie', 'error'));
+}
 
+// Données de donneesAnnee (pure, testée) : mêmes règles que le bilan (genreReal,
+// genreRole, notesSelonGenreReal, countryFr, dirCountriesOf).
 // Chiffres d'une année de visionnage (vus : films vus ; Y : 'AAAA' ; maintenant : Date)
 function donneesAnnee(vus, Y, maintenant = new Date()) {
   const fs = vus.filter(f => anneeVue(f) === Y);
@@ -6135,372 +6145,11 @@ function donneesAnnee(vus, Y, maintenant = new Date()) {
   };
 }
 
-let ANNEE_DUREE = 7000; // ms par écran (les tests l'abrègent)
-let annee = null; // { d, ecrans, i, pause, retour }
-
-// Étoile (rayons r1 et r2, n branches) pour les SVG des écrans
-function anneeEtoile(cx, cy, r1, r2, n, rot = 0) {
-  const pts = [];
-  for (let i = 0; i < 2 * n; i++) {
-    const r = i % 2 ? r2 : r1, a = Math.PI * i / n + rot;
-    pts.push((cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1));
-  }
-  return pts.join(' ');
-}
-const anneeAffiche = (f, cls, style) => f && f.poster
-  ? `<img class="annee-affiche ${cls || ''}" src="${safeUrl(tmdbResize(f.poster, 'w342'))}" alt="" style="${style || ''}">`
-  : '';
-// Nombre qui défile jusqu'à sa valeur à l'arrivée sur l'écran
-const anneeNombre = (n, suffixe = '') => `<span class="annee-compte" data-compte="${n}" data-suffixe="${escapeHtml(suffixe)}">${n}${escapeHtml(suffixe)}</span>`;
-
-// Les écrans : [couleur du texte de la tête, résumé lu par les lecteurs d'écran, HTML]
-function anneeEcrans(d) {
-  const Y = d.annee, e = [];
-  const sortieDe = f => escapeHtml(displayTitle(f.id, f.title));
-
-  // 1. Ouverture
-  e.push(['#1a0b2e', `ton année ${Y} en films`, `
-    <div class="annee-ecran" style="background:#ff5a36">
-      <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
-        <defs><linearGradient id="ae1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b2ff7"/><stop offset=".55" stop-color="#c13cff"/><stop offset="1" stop-color="#39ff88"/></linearGradient>
-        <linearGradient id="ae1b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#36c9ff"/><stop offset="1" stop-color="#c8ff3a"/></linearGradient></defs>
-        <g class="anim-vague"><path d="M-20 120 C 60 60, 120 200, 200 110 S 320 40, 330 160" fill="none" stroke="#1a0b2e" stroke-width="26"/>
-        <path d="M-20 120 C 60 60, 120 200, 200 110 S 320 40, 330 160" fill="none" stroke="#39ff88" stroke-width="5"/></g>
-        <rect class="anim-glisse" x="232" y="170" width="90" height="300" fill="url(#ae1b)"/>
-        <polygon class="anim-tourne" style="transform-origin:140px 300px" points="${anneeEtoile(140, 300, 150, 62, 14, .2)}" fill="url(#ae1)"/>
-        <circle cx="250" cy="560" r="70" fill="#1a0b2e"/><circle class="anim-pulse" style="transform-origin:250px 560px" cx="250" cy="560" r="52" fill="none" stroke="#39ff88" stroke-width="6"/>
-        <path d="M10 640 l18-60 l26 42 l22-70 l26 70 l26-42 l18 60z" fill="none" stroke="#39ff88" stroke-width="9" stroke-linejoin="round"/>
-      </svg>
-      <div class="annee-bloc anim-monte" style="top:250px;left:24px">
-        <div class="annee-enorme annee-noir">${Y}</div>
-        <div class="annee-titre annee-noir annee-surligne">ton année<br>en films</div>
-      </div>
-      <div class="annee-logo anim-monte" style="bottom:118px;color:#1a0b2e;--d:.5s">*films</div>
-    </div>`]);
-
-  // 2. Films vus, en bandes qui glissent
-  const bandes = [['#ff8a1f', '#1a0b2e'], ['#39e07a', '#1a0b2e'], ['#ff7ad9', '#1a0b2e'], ['#ff8a1f', '#1a0b2e'],
-    ['#f6ff3a', '#1a0b2e'], ['#7b2ff7', '#f6ff3a'], ['#39e07a', '#1a0b2e'], ['#ff7ad9', '#1a0b2e'], ['#1a0b2e', '#ff8a1f']];
-  const motFilms = `${d.films}&nbsp;film${d.films > 1 ? 's' : ''}`;
-  e.push(['#fff', `${d.films} films vus en ${Y}`, `
-    <div class="annee-ecran" style="background:#1a0b2e">
-      <div class="annee-bandes" aria-hidden="true">${bandes.map(([b, c], i) =>
-        `<div style="background:${b};color:${c}"><span class="${i % 2 ? 'anim-droite' : 'anim-gauche'}">${(motFilms + ' ').repeat(4)}</span></div>`).join('')}</div>
-      <div class="annee-etiquette anim-monte" style="bottom:46px;--d:.4s">${anneeNombre(d.films)} film${d.films > 1 ? 's' : ''} vus en ${Y}<br>
-        <small>${d.tousLes === 1 ? 'un par jour' : `un tous les ${d.tousLes} jours`}${d.enCours ? ' depuis janvier' : ''}</small></div>
-    </div>`]);
-
-  // 3. Heures
-  const j = Math.floor(d.minutes / 1440), h = Math.round((d.minutes % 1440) / 60);
-  e.push(['#1a0b2e', `${d.heures} heures devant l'écran`, `
-    <div class="annee-ecran" style="background:#c8ff3a">
-      <div class="annee-pellicule" style="left:0"></div><div class="annee-pellicule" style="right:0"></div>
-      <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><g class="anim-monte" style="--d:.2s">
-        <circle cx="150" cy="560" r="120" fill="#7b2ff7"/><circle class="anim-pulse" style="transform-origin:150px 560px" cx="150" cy="560" r="80" fill="#ff5a36"/><circle cx="150" cy="560" r="40" fill="#1a0b2e"/></g></svg>
-      <div class="annee-bloc" style="top:150px;left:30px;right:30px;text-align:center">
-        <div class="annee-petit annee-noir anim-monte">tu as passé</div>
-        <div class="annee-enorme annee-noir anim-monte" style="font-size:118px;--d:.15s">${anneeNombre(d.heures)}</div>
-        <div class="annee-titre annee-noir anim-monte" style="--d:.3s">heures<br>devant l'écran</div>
-        ${j ? `<div class="annee-pilule anim-monte" style="--d:.6s">soit ${j} jour${j > 1 ? 's' : ''}${h ? ` et ${h} heure${h > 1 ? 's' : ''}` : ''}<br>sans t'arrêter</div>` : ''}
-      </div>
-    </div>`]);
-
-  // 4. Sorties de l'année et rattrapages
-  if (d.nouveautes + d.rattrapages) {
-    const maxDec = Math.max(1, ...d.decennies.map(([, n]) => n));
-    const barres = d.decennies.map(([dec, n], i) => `
-      <div class="annee-dec"><span class="annee-dec-n">${n}</span>
-        <i class="anim-pousse" style="height:${Math.round(n / maxDec * 70) + 4}px;--d:${(.5 + i * .08).toFixed(2)}s"></i>
-        <span class="annee-dec-nom">${String(dec).slice(2)}</span></div>`).join('');
-    const pa = d.plusAncien;
-    e.push(['#1a0b2e', `${d.nouveautes} films sortis en ${Y}, ${d.rattrapages} rattrapages`, `
-      <div class="annee-ecran" style="background:#7b2ff7">
-        <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><polygon class="anim-glisse" points="0,0 300,0 300,250 0,330" fill="#c8ff3a"/></svg>
-        <div class="annee-bloc" style="top:70px;left:24px;right:24px">
-          <div class="annee-enorme annee-noir anim-monte" style="font-size:96px">${anneeNombre(d.nouveautes)}</div>
-          <div class="annee-titre annee-noir anim-monte" style="font-size:26px;--d:.15s">sortis en ${Y}</div>
-          <div class="annee-petit annee-noir anim-monte" style="--d:.3s">tout frais, vus l'année de leur sortie</div>
-        </div>
-        <div class="annee-bloc" style="top:345px;left:24px;right:24px;color:#f6ff3a">
-          <div class="annee-titre anim-monte" style="font-size:26px;--d:.4s">${anneeNombre(d.rattrapages)} rattrapage${d.rattrapages > 1 ? 's' : ''}</div>
-          <div class="annee-decennies">${barres}</div>
-          ${pa ? `<div class="annee-petit anim-monte" style="color:#fff;margin-top:12px;--d:.9s;padding-right:${pa.poster ? 80 : 0}px">le plus ancien :<br><b>${sortieDe(pa)}</b>, ${escapeHtml(pa.year)}</div>` : ''}
-        </div>
-        ${pa ? anneeAffiche(pa, 'anim-tombe', 'right:22px;bottom:34px;width:70px;--r:8deg;--d:1s') : ''}
-      </div>`]);
-  }
-
-  // 5. Cadran des mois
-  if (d.moisTop >= 0) {
-    let cadran = '';
-    MOIS_COURT.forEach((m, i) => {
-      const a = -Math.PI / 2 + 2 * Math.PI * i / 12;
-      const x = 150 + 92 * Math.cos(a), y = 330 + 92 * Math.sin(a), rot = a * 180 / Math.PI + 90;
-      const b = a + Math.PI / 12;
-      cadran += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle"${i === d.moisTop ? ' class="annee-mois-top"' : ''}>${m.replace('.', '')}</text>`
-        + `<line x1="${(150 + 108 * Math.cos(b)).toFixed(1)}" y1="${(330 + 108 * Math.sin(b)).toFixed(1)}" x2="${(150 + 76 * Math.cos(b)).toFixed(1)}" y2="${(330 + 76 * Math.sin(b)).toFixed(1)}" stroke="#1a0b2e" stroke-width="1.5"/>`;
-    });
-    const nomMois = MOIS_FR[d.moisTop];
-    e.push(['#1a0b2e', `ton mois le plus chargé : ${nomMois}, ${d.moisMax} films`, `
-      <div class="annee-ecran" style="background:#b8b2ff">
-        <div class="annee-bloc anim-monte" style="top:78px;left:0;right:0;text-align:center"><div class="annee-titre annee-noir" style="font-size:30px">#1 ${nomMois}</div></div>
-        <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
-          <defs><radialGradient id="ae5"><stop offset=".45" stop-color="#ff3d6e"/><stop offset=".75" stop-color="#ff8a1f"/><stop offset="1" stop-color="#f6ff3a"/></radialGradient></defs>
-          <path class="anim-respire" style="transform-origin:150px 330px" d="M150 180 C 230 170, 290 230, 280 300 C 300 370, 260 460, 180 470 C 110 495, 30 450, 25 370 C 5 290, 60 190, 150 180z" fill="url(#ae5)"/>
-          <rect x="-10" y="250" width="40" height="170" fill="#f6ff3a"/><path d="M-10 270 q20 15 0 30 q20 15 0 30 q20 15 0 30" stroke="#7b2ff7" stroke-width="5" fill="none"/>
-          <circle cx="150" cy="330" r="112" fill="#b8b2ff"/>
-          <g class="anim-cadran annee-cadran" style="transform-origin:150px 330px">${cadran}</g>
-          <circle cx="258" cy="215" r="10" fill="#f6ff3a" stroke="#1a0b2e" stroke-width="2"/>
-        </svg>
-        ${anneeAffiche(d.filmDuMois, 'anim-tombe', 'left:108px;top:272px;width:84px;--r:-4deg;--d:.6s')}
-        <div class="annee-bloc anim-monte" style="top:500px;left:16px;right:16px;text-align:center;--d:.8s">
-          <div class="annee-petit annee-noir">ton mois le plus chargé</div>
-          <div class="annee-titre annee-noir" style="font-size:28px">${anneeNombre(d.moisMax)} films</div>
-          ${d.filmDuMois ? `<div class="annee-petit annee-noir" style="font-size:11px;opacity:.85">le meilleur : <i>${sortieDe(d.filmDuMois)}</i></div>` : ''}
-        </div>
-      </div>`]);
-  }
-
-  // 6. Film de l'année
-  const top = d.top[0];
-  if (top) {
-    e.push(['#fff', `ton film de l'année : ${displayTitle(top.id, top.title)}`, `
-      <div class="annee-ecran" style="background:#120a1f">
-        <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
-          <circle cx="150" cy="270" r="140" fill="#7b2ff7"/>
-          <polygon class="anim-tourne" style="transform-origin:150px 270px" points="${anneeEtoile(150, 270, 150, 104, 22)}" fill="#f6ff3a"/>
-          <polygon class="anim-tourne-inverse" style="transform-origin:150px 270px" points="${anneeEtoile(150, 270, 128, 96, 22, .14)}" fill="#ff8a1f"/>
-        </svg>
-        ${anneeAffiche(top, 'anim-zoom', 'left:85px;top:172px;width:130px;--d:.3s')}
-        <div class="annee-bloc anim-monte" style="top:448px;left:22px;right:22px;text-align:center;color:#fff;--d:.6s">
-          <div class="annee-petit" style="color:#f6ff3a">ton film de l'année</div>
-          <div class="annee-titre" style="font-size:30px;line-height:1">${sortieDe(top)}</div>
-          ${top.director ? `<div class="annee-petit" style="margin-top:8px">${escapeHtml(top.director)}</div>` : ''}
-          ${top.user.favorite ? `<div class="annee-coeur">♥ ${d.coeurs === 1 ? `ton seul coup de cœur de ${Y}` : `un de tes ${d.coeurs} coups de cœur`}</div>` : ''}
-        </div>
-      </div>`]);
-  }
-
-  // 7. Genres en couches
-  if (d.genres.length) {
-    const degrades = ['#ff3d6e,#ff8a1f', '#39e07a,#c8ff3a', '#36c9ff,#7b2ff7', '#c13cff,#ff7ad9', '#f6ff3a,#ff8a1f'];
-    const max = d.genres[0][1];
-    const couches = d.genres.map(([g, n], i) => `<div class="annee-couche anim-couche" style="background:linear-gradient(90deg,${degrades[i]});height:${Math.round(26 + 40 * n / max)}px;--d:${(.25 + i * .15).toFixed(2)}s"><b>${escapeHtml(g)}</b><span>${n}</span></div>`).join('');
-    e.push(['#fff', `tes genres : ${d.genres.map(([g, n]) => g + ' ' + n).join(', ')}`, `
-      <div class="annee-ecran" style="background:#6a1fd1">
-        <div class="annee-bloc anim-monte" style="top:78px;left:0;right:0;text-align:center;color:#fff">
-          <div class="annee-titre" style="font-size:26px">tes genres,<br>en couches</div>
-          <div class="annee-petit" style="color:#f6ff3a">bien garni</div>
-        </div>
-        <div class="annee-pile">
-          <div class="annee-pain annee-pain-haut anim-couche" style="--d:${(.25 + d.genres.length * .15).toFixed(2)}s"><i></i><i></i><i></i><i></i><i></i></div>
-          ${couches}
-          <div class="annee-pain annee-pain-bas anim-couche" style="--d:.1s"></div>
-        </div>
-      </div>`]);
-  }
-
-  // 8. Parité
-  const circ = 2 * Math.PI * 80;
-  const N = d.notesReal;
-  const notesTxt = N.femmes.n >= 3 && N.hommes.n >= 3
-    ? `<div class="annee-carte-p anim-monte" style="--d:1.3s"><b>ta note</b><span><em class="vert">${virgule(N.femmes.note)}</em> réalisatrices · <em class="violet">${virgule(N.hommes.note)}</em> réalisateurs</span></div>` : '';
-  e.push(['#fff', `${d.femmes} % de tes films réalisés par des femmes`, `
-    <div class="annee-ecran" style="background:#120a1f">
-      <div class="annee-bloc anim-monte" style="top:74px;left:20px;right:20px;color:#fff;text-align:center"><div class="annee-titre" style="font-size:24px">côté parité</div></div>
-      <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
-        <polygon class="anim-tourne" style="transform-origin:150px 245px" points="${anneeEtoile(150, 245, 126, 108, 30)}" fill="#1f1235"/>
-        <circle cx="150" cy="245" r="80" fill="none" stroke="#7b2ff7" stroke-width="26"/>
-        <circle class="anim-anneau" cx="150" cy="245" r="80" fill="none" stroke="#39e07a" stroke-width="26" stroke-linecap="butt"
-          transform="rotate(-90 150 245)" stroke-dasharray="${circ.toFixed(1)}" style="--plein:${circ.toFixed(1)};--fin:${(circ * (1 - d.femmes / 100)).toFixed(1)}"/>
-      </svg>
-      <div class="annee-bloc" style="top:${d.femmes === 100 ? 226 : 220}px;left:0;right:0;text-align:center">
-        <div class="annee-enorme" style="font-size:${d.femmes === 100 ? 34 : 44}px;color:#39e07a">${anneeNombre(d.femmes, '%')}</div>
-      </div>
-      <div class="annee-bloc anim-monte" style="top:372px;left:20px;right:20px;text-align:center;color:#fff;--d:.9s">
-        <div class="annee-petit">de tes films réalisés par <span class="vert">une femme</span></div>
-      </div>
-      <div class="annee-cartes-p">
-        <div class="annee-carte-p anim-monte" style="--d:1.1s"><b>premier rôle féminin</b><span><em class="vert">${d.premierRoleFeminin} %</em> de tes films</span></div>
-        ${notesTxt}
-        ${d.realisatricesDecouvertes ? `<div class="annee-carte-p anim-monte" style="--d:1.5s"><b>découvertes</b><span><em class="vert">${d.realisatricesDecouvertes}</em> réalisatrice${d.realisatricesDecouvertes > 1 ? 's' : ''} vue${d.realisatricesDecouvertes > 1 ? 's' : ''} pour la première fois</span></div>` : ''}
-      </div>
-    </div>`]);
-
-  // 9. Tour du monde
-  if (d.production.n) {
-    const places = [[18, 150, -10], [208, 160, 8], [208, 380, -7], [20, 385, 9], [116, 432, -3]];
-    const affiches = d.affichesMonde.map((x, i) => anneeAffiche(x.film, 'annee-affiche-mini anim-tombe',
-      `left:${places[i][0]}px;top:${places[i][1]}px;--r:${places[i][2]}deg;--d:${(.5 + i * .18).toFixed(2)}s`)).join('');
-    const nouv = d.production.nouveaux;
-    e.push(['#1a0b2e', `ton cinéma t'a emmené dans ${d.production.n} pays`, `
-      <div class="annee-ecran" style="background:#ff5a36">
-        <div class="annee-bloc anim-monte" style="top:74px;left:20px;right:20px;color:#1a0b2e"><div class="annee-titre" style="font-size:25px;line-height:1.05">ton cinéma t'a emmené dans</div></div>
-        <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
-          <circle cx="150" cy="330" r="112" fill="#1fd1a5"/>
-          <g fill="none" stroke="#0b6b55" stroke-width="2"><ellipse class="anim-meridien" style="transform-origin:150px 330px" cx="150" cy="330" rx="45" ry="112"/>
-            <ellipse class="anim-meridien" style="transform-origin:150px 330px;animation-delay:-2s" cx="150" cy="330" rx="90" ry="112"/>
-            <line x1="38" y1="330" x2="262" y2="330"/><path d="M48 280 Q150 300 252 280 M48 380 Q150 360 252 380"/></g>
-          <path d="M300 200 C 240 230, 300 290, 250 320" stroke="#1a0b2e" stroke-width="14" fill="none"/><path d="M300 200 C 240 230, 300 290, 250 320" stroke="#f6ff3a" stroke-width="4" fill="none"/>
-        </svg>
-        <div class="annee-bloc" style="top:296px;left:0;right:0;text-align:center"><div class="annee-enorme annee-noir" style="font-size:64px">${anneeNombre(d.production.n)}</div></div>
-        ${affiches}
-        <div class="annee-bloc anim-monte" style="top:560px;left:20px;right:20px;color:#1a0b2e;--d:1.2s">
-          <div class="annee-petit" style="font-weight:700">pays de production${nouv.length ? `, dont ${nouv.length} nouveau${nouv.length > 1 ? 'x' : ''} pour toi` : ''}</div>
-          ${nouv.length ? `<div class="annee-petit" style="font-size:11px">${nouv.slice(0, 6).map(escapeHtml).join(' · ')}${nouv.length > 6 ? ' …' : ''}</div>` : ''}
-          ${d.naissance.n ? `<div class="annee-petit" style="font-size:11px">et des réals nés dans ${d.naissance.n} pays</div>` : ''}
-        </div>
-      </div>`]);
-  }
-
-  // 10. Récapitulatif
-  e.push(['#fff', `récapitulatif de ${Y}`, `
-    <div class="annee-ecran" style="background:#120a1f">
-      <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><circle cx="150" cy="150" r="92" fill="#7b2ff7"/>
-        <polygon class="anim-tourne" style="transform-origin:150px 150px" points="${anneeEtoile(150, 150, 96, 70, 16)}" fill="#f6ff3a"/>
-        <polygon class="anim-tourne-inverse" style="transform-origin:150px 150px" points="${anneeEtoile(150, 150, 84, 64, 16, .2)}" fill="#ff8a1f"/></svg>
-      ${anneeAffiche(top, 'anim-zoom', 'left:110px;top:92px;width:80px')}
-      <div class="annee-recap anim-monte" style="--d:.3s">
-        <div><h4>top films</h4>${d.top.map((f, k) => `<p><b>${k + 1}</b> ${sortieDe(f)} <em>${f.user.favorite ? '♥' : '★' + f.user.rating}</em></p>`).join('')}</div>
-        <div><h4>top genres</h4>${d.genres.map(([g], k) => `<p><b>${k + 1}</b> ${escapeHtml(g)}</p>`).join('')}</div>
-        <div><h4>films</h4><p class="annee-gros">${d.films}</p></div>
-        <div><h4>heures</h4><p class="annee-gros">${d.heures}</p></div>
-        <div><h4>pays</h4><p class="annee-gros">${d.production.n}</p></div>
-        ${d.acteurs.length ? `<div><h4>le plus vu à l'écran</h4><p style="font-size:13px;font-weight:700">${escapeHtml(d.acteurs[0][0])}<br><small>${d.acteurs[0][1]} films</small></p></div>` : ''}
-      </div>
-      <div class="annee-fin">
-        <button class="annee-fin-btn" data-annee-action="revoir">↺ revoir</button>
-        <button class="annee-fin-btn" data-annee-action="fermer">le bilan détaillé</button>
-      </div>
-      <div class="annee-logo" style="bottom:16px;color:#fff;font-size:13px">*films · ${Y}</div>
-    </div>`]);
-  return e;
-}
-
-// Toile à la taille de l'écran (300 × 640 agrandie, sans dépasser)
-function anneeEchelle() {
-  const cadre = document.getElementById('annee-cadre');
-  if (!cadre) return;
-  const s = Math.min(window.innerWidth / 300, window.innerHeight / 640, 1.5);
-  cadre.style.width = Math.floor(300 * s) + 'px';
-  cadre.style.height = Math.floor(640 * s) + 'px';
-  document.getElementById('annee-toile').style.transform = `scale(${s})`;
-}
-
-const anneeMouvementReduit = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function anneeMontrer(i) {
-  if (!annee) return;
-  annee.i = Math.max(0, Math.min(annee.ecrans.length - 1, i));
-  const [tete, resume, html] = annee.ecrans[annee.i];
-  const scene = document.getElementById('annee-scene');
-  scene.innerHTML = html;
-  document.getElementById('annee-tete').style.color = tete;
-  document.getElementById('annee-barres').style.color = tete;
-  document.getElementById('annee-annonce').textContent = `écran ${annee.i + 1} sur ${annee.ecrans.length} : ${resume}`;
-  const derniere = annee.i === annee.ecrans.length - 1;
-  document.getElementById('annee-barres').innerHTML = annee.ecrans.map((_, k) =>
-    `<i class="${k < annee.i ? 'vu' : k === annee.i ? 'en-cours' : ''}"><span${k === annee.i && !derniere && !anneeMouvementReduit() ? ` style="animation-duration:${ANNEE_DUREE}ms"` : ''}></span></i>`).join('');
-  // Nombres qui défilent
-  const reduit = anneeMouvementReduit();
-  scene.querySelectorAll('.annee-compte').forEach(el => {
-    const fin = +el.dataset.compte, suffixe = el.dataset.suffixe || '';
-    if (reduit || !fin) return;
-    const debut = performance.now(), duree = 1200;
-    const pas = t => {
-      if (!el.isConnected) return;
-      const k = Math.min(1, (t - debut) / duree);
-      el.textContent = Math.round(fin * (1 - Math.pow(1 - k, 3))) + suffixe;
-      if (k < 1) requestAnimationFrame(pas);
-    };
-    el.textContent = '0' + suffixe;
-    requestAnimationFrame(pas);
-  });
-  // L'écran est en place : ses animations démarrent
-  requestAnimationFrame(() => scene.firstElementChild && scene.firstElementChild.classList.add('actif'));
-}
-
-function anneeSuivant() { if (annee && annee.i < annee.ecrans.length - 1) anneeMontrer(annee.i + 1); }
-function anneePrecedent() { if (annee) anneeMontrer(annee.i - 1); }
-function anneePause(forcer) {
-  if (!annee) return;
-  annee.pause = forcer == null ? !annee.pause : forcer;
-  document.getElementById('annee').classList.toggle('pause', annee.pause);
-  const b = document.getElementById('annee-pause');
-  b.textContent = annee.pause ? '▶' : '❚❚';
-  b.setAttribute('aria-label', annee.pause ? 'reprendre' : 'mettre en pause');
-}
-
-function ouvrirAnnee(Y) {
-  const bd = document.getElementById('annee-backdrop');
-  if (!bd || bd.classList.contains('open')) return;
-  const d = donneesAnnee(state.films.filter(f => f.user?.statut === 'vu'), Y || yearReviewYear);
-  if (!d.films) return;
-  annee = { d, ecrans: anneeEcrans(d), i: 0, pause: false, retour: document.activeElement };
-  bd.classList.add('open');
-  document.body.style.overflow = 'hidden';
-  anneeEchelle();
-  anneePause(false);
-  anneeMontrer(0);
-  document.getElementById('annee-suiv').focus({ preventScroll: true });
-  navLater('open');
-}
-function fermerAnnee() {
-  const bd = document.getElementById('annee-backdrop');
-  if (!bd || !bd.classList.contains('open')) return;
-  bd.classList.remove('open');
-  majFenetres();
-  document.getElementById('annee-scene').innerHTML = '';
-  document.body.style.overflow = '';
-  const retour = annee && annee.retour;
-  annee = null;
-  if (retour && document.contains(retour)) retour.focus({ preventScroll: true });
-  navLater('close');
-}
-
-function brancherAnnee() {
-  document.getElementById('annee-suiv').addEventListener('click', anneeSuivant);
-  document.getElementById('annee-prec').addEventListener('click', anneePrecedent);
-  document.getElementById('annee-fermer').addEventListener('click', fermerAnnee);
-  document.getElementById('annee-pause').addEventListener('click', () => anneePause());
-  // Barre du haut remplie : écran suivant (sauf en pause, qui fige la barre)
-  document.getElementById('annee-barres').addEventListener('animationend', e => {
-    // (« réduire les animations » : la barre est remplie d'un coup, sans avancer)
-    if (!anneeMouvementReduit() && e.target.parentElement && e.target.parentElement.classList.contains('en-cours')) anneeSuivant();
-  });
-  document.getElementById('annee-scene').addEventListener('click', e => {
-    const b = e.target.closest('[data-annee-action]');
-    if (!b) return;
-    if (b.dataset.anneeAction === 'revoir') anneeMontrer(0);
-    else fermerAnnee();
-  });
-  // Glisser (téléphone) : vers la gauche, suivant ; vers la droite, précédent
-  let x0 = null;
-  const cadre = document.getElementById('annee-cadre');
-  cadre.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
-  cadre.addEventListener('touchend', e => {
-    if (x0 == null) return;
-    const dx = e.changedTouches[0].clientX - x0;
-    x0 = null;
-    if (Math.abs(dx) < 50) return;
-    e.preventDefault(); // pas de clic sur une zone après un glissé
-    if (dx < 0) anneeSuivant(); else anneePrecedent();
-  });
-  document.addEventListener('keydown', e => {
-    if (!annee) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); anneeSuivant(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); anneePrecedent(); }
-    else if (e.key === ' ') { e.preventDefault(); anneePause(); }
-  });
-  window.addEventListener('resize', () => { if (annee) anneeEchelle(); });
-}
-
 // ============================================================
 // BOOT
 // ============================================================
 loadAdminCreds();
 wireEvents();
-brancherAnnee();
 brancherHabillage();
 window.addEventListener('beforeunload', e => { if (envoisEnCours > 0) e.preventDefault(); });
 suivreEtats();

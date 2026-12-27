@@ -1,4 +1,4 @@
-// Accessibilité de style.css : contraste du texte secondaire, repère du clavier
+// Accessibilité de style.css, et ménage dans style.css et annee.css : contraste du texte secondaire, repère du clavier
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,8 +48,10 @@ test('X5 : section parité, une seule couleur pour les hommes et une pour les fe
   }
 });
 
-// ---- Ménage : rien d'écrit deux fois, rien d'inutilisé
-// Les règles du fichier : [{ contexte (@media…), selecteurs, reglages: [[nom, valeur]] }]
+// ---- Ménage : rien d'écrit deux fois, rien d'inutilisé, dans les deux feuilles
+const lire = (env, nom) => fs.readFileSync(process.env[env] || new URL('../' + nom, import.meta.url), 'utf8');
+const feuilles = [['style.css', css], ['annee.css', lire('FILMS_ANNEE_CSS', 'annee.css')]];
+// Les règles d'une feuille : [{ contexte (@media…), selecteurs, reglages: [[nom, valeur]] }]
 function regles(texte) {
   const out = [];
   (function lis(s, contexte) {
@@ -69,9 +71,9 @@ function regles(texte) {
   })(texte.replace(/\/\*[\s\S]*?\*\//g, ''), '');
   return out;
 }
-const toutes = regles(css);
 
-test('M7.1 : aucun réglage remplacé plus bas pour le même sélecteur', () => {
+for (const [nomFeuille, texte] of feuilles) test(`M7.1 : ${nomFeuille}, aucun réglage remplacé plus bas pour le même sélecteur`, () => {
+  const toutes = regles(texte);
   // « background » remplace aussi « background-color », « font » « font-size », etc.
   const remplace = (nom, ancien) => nom === ancien || (/^(background|border|border-radius|font|margin|padding|transition|animation|inset|outline)$/.test(nom) && ancien.startsWith(nom + '-') && !(nom === 'border' && /radius|collapse|spacing/.test(ancien)));
   const morts = [];
@@ -85,13 +87,13 @@ test('M7.1 : aucun réglage remplacé plus bas pour le même sélecteur', () => 
   assert.deepEqual(morts, [], morts.length + ' réglage(s) sans effet');
 });
 
-test('M7.2 : chaque variable de couleur et chaque classe du style servent', () => {
-  const lire = (env, nom) => fs.readFileSync(process.env[env] || new URL('../' + nom, import.meta.url), 'utf8');
-  const page = lire('FILMS_INDEX_HTML', 'index.html') + lire('FILMS_APP_JS', 'app.js');
-  const variables = new Set([...css.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(m => m[1]));
-  assert.deepEqual([...variables].filter(v => !(css + page).includes(`var(${v}`)), [], 'variables jamais lues');
-  // Classes composées par app.js : « note-f » et « note-h » (parité)
-  const composees = new Set(['note-f', 'note-h']);
+for (const [nomFeuille, texte] of feuilles) test(`M7.2 : ${nomFeuille}, chaque variable de couleur et chaque classe servent`, () => {
+  const toutes = regles(texte);
+  const page = lire('FILMS_INDEX_HTML', 'index.html') + lire('FILMS_APP_JS', 'app.js') + lire('FILMS_ANNEE_JS', 'annee.js');
+  const variables = new Set([...texte.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(m => m[1]));
+  assert.deepEqual([...variables].filter(v => !(texte + page).includes(`var(${v}`)), [], 'variables jamais lues');
+  // Classes composées : « note-f » et « note-h » (parité), « entre-… » (transition d'un écran des stories)
+  const composees = new Set(['note-f', 'note-h', 'entre-retour', ...[...page.matchAll(/entree: '(\w+)'/g)].map(m => 'entre-' + m[1])]);
   const classes = new Set(toutes.flatMap(r => r.selecteurs).flatMap(s => [...s.matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1])));
   const mots = new Set(page.match(/[\w-]+/g));
   assert.deepEqual([...classes].filter(k => !mots.has(k) && !composees.has(k)), [], 'classes que la page n\'utilise pas');

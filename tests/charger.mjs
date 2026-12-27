@@ -1,15 +1,16 @@
-// Charge app.js dans Node, sans navigateur, pour tester ses fonctions :
+// Charge app.js et annee.js dans Node, sans navigateur, pour tester leurs fonctions :
 // le démarrage (section BOOT) est coupé, la page est remplacée par des
 // « bouche-trous ». Le site publié ne dépend pas de ce fichier.
 //   const { ctx, app } = chargerApp();
 //   ctx : l'espace global du script (ses fonctions, remplaçables : ctx.ghPutFile = …)
 //   app : ses variables let/const (app.state, app.sessionChanges…)
-// FILMS_APP_JS=<chemin> fait charger une autre copie (ex. l'ancienne version,
+// FILMS_APP_JS, FILMS_ANNEE_JS=<chemin> font charger une autre copie (ex. l'ancienne version,
 // pour vérifier qu'un test échouait bien avant la correction).
 import fs from 'node:fs';
 import vm from 'node:vm';
 
 const CHEMIN = process.env.FILMS_APP_JS || new URL('../app.js', import.meta.url);
+const ANNEE = process.env.FILMS_ANNEE_JS || new URL('../annee.js', import.meta.url);
 
 // Objet passe-partout : toute propriété, tout appel rend un autre passe-partout
 export const trou = () => new Proxy(function () {}, {
@@ -22,7 +23,7 @@ export const trou = () => new Proxy(function () {}, {
 export function chargerApp(chemin = CHEMIN) {
   const src = fs.readFileSync(chemin, 'utf8');
   const coupe = src.indexOf('// BOOT');
-  const code = src.slice(0, src.lastIndexOf('\n// ====', coupe));
+  const code = src.slice(0, src.lastIndexOf('\n// ====', coupe)) + '\n' + fs.readFileSync(ANNEE, 'utf8');
   const memoire = new Map();
   const ctx = {
     console, setTimeout, clearTimeout, queueMicrotask, URL, Intl, TextEncoder, TextDecoder, crypto: globalThis.crypto,

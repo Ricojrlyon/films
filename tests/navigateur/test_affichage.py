@@ -158,20 +158,40 @@ class Affichage(Banc):
 class AffichageTelephone(Affichage):
     largeur = 390
 
-    def test_ton_annee_tete_a_cote_de_la_pellicule(self):
+    def test_ton_annee_textes_visibles_sur_tous_les_ecrans(self):
+        # Sur chaque story : aucun texte sous le logo et les boutons, ni hors du cadre
+        self.page.emulate_media(reduced_motion='reduce')
         self.stats()
-        self.page.click('#annee-ouvrir')
-        self.attendre(lambda: self.js('!!annee'))
-        self.page.click('#annee-suiv')
-        self.page.click('#annee-suiv')
-        self.attendre(lambda: self.js('!!document.querySelector(".annee-pellicule")'))
-        self.page.wait_for_timeout(200)
-        r = self.js('''(() => { const b = e => e.getBoundingClientRect(), t = document.querySelector(".annee-tete"), p = [...document.querySelectorAll(".annee-pellicule")].map(b);
-            const croix = [...t.querySelectorAll("button")].pop(), z = document.createRange(); z.selectNodeContents(croix);
-            const barres = b(document.getElementById("annee-barres"));
-            return { logo: b(t.firstElementChild).left - p[0].right, croix: p[1].left - z.getBoundingClientRect().right, barres: Math.min(barres.left - p[0].right, p[1].left - barres.right) }; })()''')
-        for nom, ecart in r.items():
-            self.assertGreaterEqual(ecart, 0, '%s sous la pellicule : %s' % (nom, r))
+        self.js('chargerAnnee()')
+        for y in ('2022', '2023', '2024', '2025', '2026'):
+            self.js('ouvrirAnnee("%s")' % y)
+            self.attendre(lambda: self.js('!!annee'))
+            r = self.js('''(async () => { const fautes = [], b = e => e.getBoundingClientRect(), tete = document.getElementById('annee-tete');
+                const plume = document.createElement('canvas').getContext('2d');
+                await document.fonts.ready;
+                for (let i = 0; i < annee.ecrans.length; i++) {
+                  anneeMontrer(i);
+                  await new Promise(ok => setTimeout(ok, 60));
+                  const e = document.querySelector('.annee-ecran:not(.parti)'), c = b(document.getElementById('annee-cadre'));
+                  const haut = [tete.firstElementChild, ...tete.querySelectorAll('button')].map(b);
+                  const suite = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+                  while (suite.nextNode()) {
+                    const n = suite.currentNode;
+                    if (!n.textContent.trim() || n.parentElement.closest('[aria-hidden="true"], style')) continue;
+                    const z = document.createRange(); z.selectNodeContents(n);
+                    const q = z.getBoundingClientRect();
+                    if (!q.width) continue;
+                    // Le haut des lettres, et non celui de la ligne (bien plus haut pour un gros chiffre)
+                    const s = getComputedStyle(n.parentElement); plume.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+                    const m = plume.measureText(n.textContent.trim()), k = z.getClientRects()[0].height / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
+                    const hautLettres = q.top + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k;
+                    const dessous = haut.some(h => q.left < h.right && q.right > h.left && hautLettres < h.bottom && q.bottom > h.top);
+                    const dehors = q.left < c.left - 1 || q.right > c.right + 1 || q.bottom > c.bottom + 1;
+                    if (dessous || dehors) fautes.push(annee.ecrans[i].id + ' : ' + n.textContent.trim().slice(0, 30) + (dessous ? ' (sous la tête)' : ' (hors du cadre)'));
+                  }
+                }
+                fermerAnnee(); return fautes; })()''')
+            self.assertEqual(r, [], y)
 
     def test_numero_1_du_top_entier(self):
         self.stats()

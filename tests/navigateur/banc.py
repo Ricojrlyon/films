@@ -126,10 +126,12 @@ class Banc(unittest.TestCase):
         self.ctx.route('https://api.github.com/**', github)
         self.ctx.route('https://image.tmdb.org/**', lambda route, req: route.abort())
         self.ctx.add_init_script(ENVELOPPE)
-        # FILMS_APP_JS, FILMS_STYLE_CSS, FILMS_INDEX_HTML=<chemin> : servir une
+        # FILMS_APP_JS, FILMS_STYLE_CSS, FILMS_ANNEE_JS…, FILMS_INDEX_HTML=<chemin> : servir une
         # autre copie (l'ancienne version, pour vérifier qu'un test attrapait le défaut)
         for env, motif, type_ in (('FILMS_APP_JS', '**/app.js*', 'application/javascript'),
                                   ('FILMS_STYLE_CSS', '**/style.css*', 'text/css'),
+                                  ('FILMS_ANNEE_JS', '**/annee.js*', 'application/javascript'),
+                                  ('FILMS_ANNEE_CSS', '**/annee.css*', 'text/css'),
                                   ('FILMS_INDEX_HTML', '**/index.html', 'text/html')):
             if os.environ.get(env):
                 self.ctx.route(motif, lambda route, req, c=os.environ[env], t=type_: route.fulfill(path=c, content_type=t))
@@ -194,7 +196,8 @@ class Banc(unittest.TestCase):
                 return route.fulfill(status=404, body='absent')
             # FILMS_APP_JS, FILMS_STYLE_CSS, FILMS_INDEX_HTML : la copie demandée (cette
             # route passe devant celles de setUp, qui ne s'appliqueraient pas)
-            autre = {'app.js': 'FILMS_APP_JS', 'style.css': 'FILMS_STYLE_CSS', 'index.html': 'FILMS_INDEX_HTML'}.get(f.name)
+            autre = {'app.js': 'FILMS_APP_JS', 'style.css': 'FILMS_STYLE_CSS', 'index.html': 'FILMS_INDEX_HTML',
+                     'annee.js': 'FILMS_ANNEE_JS', 'annee.css': 'FILMS_ANNEE_CSS'}.get(f.name)
             if autre and os.environ.get(autre):
                 f = Path(os.environ[autre])
             route.fulfill(status=200, body=f.read_bytes(), headers={'content-type': types.get(f.suffix, 'application/octet-stream')})

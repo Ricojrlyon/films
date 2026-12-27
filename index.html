@@ -50,7 +50,7 @@
 <link href="fonts/polices.css" rel="stylesheet">
 <!-- Apparence : style.css. Augmenter le numéro v= à chaque modification du fichier,
      sinon les navigateurs peuvent garder l'ancienne version jusqu'à 10 minutes. -->
-<link rel="stylesheet" href="style.css?v=49">
+<link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
 <div class="app">
@@ -477,8 +477,9 @@
 </div>
 
 <!-- TON ANNÉE EN FILMS : écrans plein écran façon stories, ouverts par le
-     bouton du bilan de l'année (app.js, ouvrirAnnee) -->
-<div class="modal-backdrop annee-backdrop" id="annee-backdrop">
+     bouton du bilan de l'année. Leur code et leurs styles sont demandés à ce
+     moment-là (chargerAnnee) : augmenter leur ?v= ici quand ils changent -->
+<div class="modal-backdrop annee-backdrop" id="annee-backdrop" data-js="annee.js?v=1" data-css="annee.css?v=1">
   <div class="annee" id="annee" role="dialog" aria-modal="true" aria-label="ton année en films">
     <div class="annee-cadre" id="annee-cadre">
       <div class="annee-toile" id="annee-toile">
@@ -618,6 +619,6 @@
 
 <!-- Code : app.js (même règle pour le numéro v=). Aucun code dans la page elle-même :
      la politique de sécurité bloquerait tout script ou onclick= écrit ici. -->
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>
