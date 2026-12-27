@@ -50,7 +50,7 @@ def reponse_tmdb(url):
         return liste(3001, 'Découverte')
     if chemin.endswith('/search/multi') or chemin.endswith('/search/movie'):
         mot = (q.get('query') or [''])[0]
-        # Résultats variés pour les filtres d'Explorer : genre (878 / 18 en
+        # Résultats variés pour les filtres de « tout » : genre (878 / 18 en
         # alternance), une sortie tous les 5 ans depuis 1975, popularité et note
         return {'page': 1, 'total_pages': 1, 'results': [
             {**_film(5001 + i, '%s %d' % (mot, i + 1)), 'genre_ids': [878] if i % 2 == 0 else [18],
@@ -171,9 +171,17 @@ class Banc(unittest.TestCase):
         self.page.click('.tab[data-view="discover"]')
         self.attendre(lambda: self.js('state.view === "discover"'))
 
-    def explorer(self):
-        self.page.click('.tab[data-view="explorer"]')
-        self.attendre(lambda: self.js('state.view === "explorer"'))
+    def chercher(self):
+        """Sur téléphone, la recherche et les filtres n'apparaissent qu'avec la loupe."""
+        if self.largeur <= 760 and not self.js('rechercheOuverte()'):
+            self.page.click('#chercher')
+
+    def tout(self):
+        """Découvrir, catégorie « tout » (tout TMDB) : sa recherche s'ouvre avec elle."""
+        if self.js('state.view') != 'discover':
+            self.decouvrir()
+        self.page.click('.pastille[data-cat="tout"]')
+        self.attendre(lambda: self.js('state.discoverCategory === "tout" && rechercheOuverte()'))
 
     # ---- site « comme en ligne », pour le mode édition
     # Le mode édition ne s'active que sur *.github.io : le site est servi sous

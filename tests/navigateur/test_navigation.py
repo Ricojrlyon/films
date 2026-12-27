@@ -57,7 +57,7 @@ class Navigation(Banc):
         self.page.wait_for_timeout(500)
         self.regle('now_playing', ms=2000)
         self.decouvrir()
-        self.page.click('.explorer-cat[data-cat="now_playing"]')
+        self.page.click('.pastille[data-cat="now_playing"]')
         self.page.wait_for_timeout(500)
         self.assertFalse(self.js('getComputedStyle(document.getElementById("empty")).display !== "none"'),
                          '« aucun film ne correspond » affiché sous « chargement tmdb… »')

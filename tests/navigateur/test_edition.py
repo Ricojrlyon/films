@@ -49,8 +49,8 @@ class Edition(Banc):
 
     def cherche(self, rang=0):
         """Fiche d'un film absent de la collection (résultats simulés : movie-5001, 5002…)."""
-        self.explorer()
-        self.page.fill('#explorer-search', 'dune')
+        self.tout()
+        self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: len(self.titres()) > 5)
         self.page.locator('#grid .card').nth(rang).click()
         self.attendre(lambda: self.js('!!document.querySelector("[data-action=show_vu_form]")'))

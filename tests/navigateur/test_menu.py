@@ -1,11 +1,10 @@
-# Menu flottant en bas de l'écran (une icône par page), bandeau au-dessus de la
-# recherche, barres de recherche sans texte (demandés le 2026-12-24)
-import re
+# Menu flottant en bas de l'écran (une icône par page), barres de recherche sans
+# texte (demandés le 2026-12-24) ; sa loupe est dans test_loupe.py
 import unittest
 from banc import Banc
 
-PAGES = ['a_voir', 'vu', 'discover', 'explorer', 'reco']
-NOMS = ['à voir', 'vus', 'découvrir', 'explorer', 'reco', 'stats']
+PAGES = ['a_voir', 'vu', 'discover', 'reco']
+NOMS = ['à voir', 'vus', 'découvrir', 'reco', 'stats', 'chercher']
 # Place du menu : écarts avec les bords, hauteur, plus petit bouton, touché sur
 # toute la hauteur du menu et au-dessus de tout ?
 PLACE = '''(() => { const m = document.getElementById("status-tabs").getBoundingClientRect(), b = [...document.querySelectorAll("#status-tabs .tab")].map(t => [t, t.getBoundingClientRect()]);
@@ -35,10 +34,11 @@ class MenuPetitTelephone(Banc):
 
     def test_une_icone_par_page_toujours_en_bas_de_l_ecran(self):
         self.ouvrir()
-        self.assertEqual(self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => [t.dataset.view || t.dataset.page, t.querySelectorAll("svg").length, t.textContent.trim()])'),
-                         [[v, 1, n] for v, n in zip(PAGES + ['stats'], NOMS)])
+        self.assertEqual(self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => [t.dataset.view || t.dataset.page || t.id, t.querySelectorAll("svg").length, t.textContent.trim()])'),
+                         [[v, 1, n] for v, n in zip(PAGES + ['stats', 'chercher'], NOMS)])
         # Des icônes, pas des noms (gardés pour les lecteurs d'écran)
         self.assertEqual(self.js('[...document.querySelectorAll(".tab-nom")].map(e => getComputedStyle(e).opacity)'), ['0'] * 6)
+        self.assertLessEqual(self.js('Math.max(...[...document.querySelectorAll(".tab-nom")].map(e => e.getBoundingClientRect().right))'), self.largeur)
         for v in PAGES[1:] + PAGES[:1]:
             self.page.click('.tab[data-view="%s"]' % v)
             self.attendre(lambda: self.js('state.view') == v)
@@ -53,38 +53,12 @@ class MenuPetitTelephone(Banc):
         self.assertGreater(self.js('scrollY'), 100)
         self.verifier_place('vus, plus bas')
 
-    def test_menu_sans_ombre_et_legerement_transparent(self):
+    def test_menu_de_verre(self):
+        # Comme sur *nocturne et *musique (2026-12-27) : à moitié transparent, flou, sans ombre
         self.ouvrir()
-        ombres, fond, icone = self.js('''(() => { const s = q => getComputedStyle(document.querySelector(q));
-          return [["#status-tabs", "#status-tabs .tab.active"].map(q => s(q).boxShadow), s("#status-tabs").backgroundColor, s("#status-tabs .tab:not(.active)").color]; })()''')
-        self.assertEqual(ombres, ['none', 'none'])
-        *fond, opacite = [float(n) for n in re.findall(r'[\d.]+', fond)] + [1.0] * (not fond.startswith('rgba'))
-        self.assertTrue(0.7 <= opacite <= 0.9, opacite)
-        # Icônes lisibles même quand une affiche blanche passe dessous (WCAG : 4,5)
-        def lum(c):
-            return sum(p * (v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4) for p, v in zip((0.2126, 0.7152, 0.0722), c))
-        icone = [float(n) for n in re.findall(r'[\d.]+', icone)][:3]
-        dessous = [opacite * v + (1 - opacite) * 255 for v in fond]
-        self.assertGreaterEqual((lum(icone) + 0.05) / (lum(dessous) + 0.05), 4.5)
-
-    def test_bandeau_au_dessus_de_la_recherche(self):
-        self.ouvrir()
-        for v in ('a_voir', 'vu'):
-            self.page.click('.tab[data-view="%s"]' % v)
-            self.page.wait_for_timeout(300)
-            r = self.js('''["#bandeau-page", "#search", "#filter-toggle", ".results-header"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [b.top, b.bottom]; })''')
-            bandeau, champ, filtres, resultats = r
-            self.assertLess(bandeau[1], champ[0], v)
-            self.assertLess(champ[1], resultats[0], v)
-            self.assertTrue(filtres[0] < champ[1] and champ[0] < filtres[1], '« + filtres » passé à la ligne')
-        # Les filtres s'ouvrent juste sous la barre de recherche
-        self.page.click('#filter-toggle')
-        self.page.wait_for_timeout(300)
-        self.assertGreater(self.js('document.getElementById("filter-panel").getBoundingClientRect().top - document.getElementById("search").getBoundingClientRect().bottom'), 0)
-        # Ailleurs, pas de barre vide
-        self.page.click('.tab[data-view="reco"]')
-        self.page.wait_for_timeout(300)
-        self.assertEqual(self.js('document.querySelector(".filter-bar").offsetHeight'), 0)
+        ombres, fond, flou = self.js('''(() => { const s = q => getComputedStyle(document.querySelector(q));
+          return [["#status-tabs", "#status-tabs .tab.active"].map(q => s(q).boxShadow), s("#status-tabs").backgroundColor, s("#status-tabs").backdropFilter]; })()''')
+        self.assertEqual((ombres, fond, flou), (['none', 'none'], 'rgba(16, 23, 28, 0.5)', 'blur(7px)'))
 
 
 class Menu(MenuPetitTelephone):
@@ -98,7 +72,7 @@ class Menu(MenuPetitTelephone):
         self.page.wait_for_timeout(300)
         y = self.js('Math.round(scrollY)')
         self.assertGreater(y, 100)
-        self.page.click('.tab[data-view="explorer"]')
+        self.page.click('.tab[data-view="discover"]')
         self.page.wait_for_timeout(300)
         self.assertEqual(self.js('scrollY'), 0)
         self.page.go_back()
@@ -168,7 +142,7 @@ class Menu(MenuPetitTelephone):
         self.decouvrir()
         self.page.wait_for_timeout(300)
         champs = self.js('[...document.querySelectorAll(".search-input")].map(e => [e.id, e.placeholder, !!e.getAttribute("aria-label")])')
-        self.assertEqual(champs, [['search', '', True], ['discover-search', '', True], ['explorer-search', '', True]])
+        self.assertEqual(champs, [['search', '', True], ['discover-search', '', True]])
 
 
 class MenuTelephone(Menu):

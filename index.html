@@ -50,7 +50,7 @@
 <link href="fonts/polices.css" rel="stylesheet">
 <!-- Apparence : style.css. Augmenter le numéro v= à chaque modification du fichier,
      sinon les navigateurs peuvent garder l'ancienne version jusqu'à 10 minutes. -->
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 <div class="app">
@@ -65,19 +65,21 @@
   </header>
 
   <!-- Menu flottant en bas de l'écran, partout : une icône par page (stats
-       comprises) ; le nom est lu par les lecteurs d'écran et montré au survol -->
+       comprises), puis « chercher », qui ouvre la recherche de la page avec le
+       nombre de filtres actifs ; les noms sont lus par les lecteurs d'écran et
+       montrés au survol -->
   <nav class="tabs" id="status-tabs" aria-label="pages du site">
     <button class="tab active" data-view="a_voir"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-5-7 5V4.5a1 1 0 0 1 1-1z"/></svg><span class="tab-nom">à voir</span></button>
     <button class="tab" data-view="vu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M7.8 12.3l2.9 2.9 5.6-6"/></svg><span class="tab-nom">vus</span></button>
     <button class="tab" data-view="discover"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z" fill="currentColor" stroke-width="1"/></svg><span class="tab-nom">découvrir</span></button>
-    <button class="tab" data-view="explorer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tab-nom">explorer</span></button>
     <button class="tab" data-view="reco"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4.5l1.9 5.6 5.6 1.9-5.6 1.9L10 19.5l-1.9-5.6L2.5 12l5.6-1.9z"/><path d="M18.5 3v5M16 5.5h5"/></svg><span class="tab-nom">reco</span></button>
     <button class="tab" data-page="stats"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 20.5h17M7 16.5v-4M12 16.5v-12M17 16.5V9" stroke-width="2.4"/></svg><span class="tab-nom">stats</span></button>
+    <button class="tab" id="chercher" aria-controls="recherche" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span class="tab-nom">chercher</span><span class="tab-n" id="chercher-n" aria-hidden="true" hidden></span></button>
   </nav>
 
   <!-- ============== COLLECTION PAGE ============== -->
   <main class="collection-page" id="collection-page">
-    <!-- Bandeau de la page (à voir, vus, découvrir, explorer, reco), le même que
+    <!-- Bandeau de la page (à voir, vus, découvrir, reco), le même que
          celui des stats ; textes, couleur et motif posés par majHabillage -->
     <section class="stats-hero" id="bandeau-page" aria-labelledby="bandeau-titre">
       <div class="bandeau-teinte"><svg class="stats-liquide" viewBox="0 0 800 420" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -114,66 +116,123 @@
       <div class="ruban-haut ruban-haut-2"><div id="ruban-derniers"></div></div>
     </div>
 
-    <!-- Recherche et filtres de la collection (à voir, vus) -->
-    <div class="filter-bar" id="collection-controls">
-      <div class="search-wrap">
-        <span class="search-icon">⌕</span>
-        <input class="search-input" id="search" type="text" aria-label="rechercher un titre, un·e réal dans ma collection">
-      </div>
-      <button class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">
-        <span id="filter-toggle-label">+ filtres</span>
-        <span class="badge" id="filter-badge" style="display:none;">0</span>
-      </button>
+    <!-- DÉCOUVRIR : ses catégories, toujours visibles -->
+    <div class="categories" id="discover-categories" style="display: none;">
+      <button class="pastille active" data-cat="lyon">à lyon</button>
+      <button class="pastille" data-cat="now_playing">au cinéma</button>
+      <button class="pastille" data-cat="trending">tendances</button>
+      <button class="pastille" data-cat="upcoming">prochainement</button>
+      <button class="pastille" data-cat="tout">tout</button>
     </div>
 
-    <!-- DISCOVER VIEW HEADER (hidden by default) -->
-    <div class="view-header discover-header" id="discover-header" style="display: none;">
-      <div class="explorer-categories" id="discover-categories">
-        <button class="explorer-cat active" data-cat="lyon">à lyon</button>
-        <button class="explorer-cat" data-cat="now_playing">au cinéma</button>
-        <button class="explorer-cat" data-cat="trending">tendances</button>
-        <button class="explorer-cat" data-cat="upcoming">prochainement</button>
+    <!-- Ce que « chercher » (menu) épingle en haut de l'écran : la recherche et
+         les filtres de la page. Sur téléphone, cachés sans elle -->
+    <div class="recherche" id="recherche">
+      <!-- Collection (à voir, vus) -->
+      <div class="filter-bar" id="collection-controls">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" id="search" type="text" enterkeyhint="search" aria-label="rechercher un titre, un·e réal dans ma collection">
+        </div>
+        <button class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">
+          <span id="filter-toggle-label">+ filtres</span>
+          <span class="badge" id="filter-badge" style="display:none;">0</span>
+        </button>
       </div>
-      <div class="discover-filters" id="discover-filters">
-        <select id="discover-genre" aria-label="genre"><option value="">tous genres</option></select>
-        <select id="discover-country" aria-label="pays"><option value="">tous pays</option></select>
-        <select id="discover-decade" title="période : disponible sur « tendances »"><option value="">toutes périodes</option></select>
-        <select id="discover-sort" aria-label="trier par">
-          <option value="gouts">selon tes goûts</option>
-          <option value="popularity.desc">populaires</option>
-          <option value="vote_average.desc">mieux notés</option>
-          <option value="primary_release_date.desc">sorties récentes</option>
-          <option value="release_date.asc">dates les plus proches</option>
-        </select>
-        <button class="discover-hide-toggle" id="discover-hide-collection"
-                title="masquer les films déjà dans ma collection">masquer ma collec</button>
+      <div class="filter-panel" id="filter-panel">
+        <div class="filter-group">
+          <div class="filter-label" id="label-genre">genre</div>
+          <select id="filter-genre" aria-labelledby="label-genre"><option value="">tous</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-lieu">lieu</div>
+          <select id="filter-lieu" aria-labelledby="label-lieu"><option value="">tous</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-decade">décennie de sortie</div>
+          <select id="filter-decade" aria-labelledby="label-decade"><option value="">toutes</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-yearvu">année vue</div>
+          <select id="filter-yearvu" aria-labelledby="label-yearvu"><option value="">toutes</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-mois">mois vu</div>
+          <select id="filter-mois" aria-labelledby="label-mois"><option value="">tous</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-country">pays du film</div>
+          <select id="filter-country" aria-labelledby="label-country"><option value="">tous</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-realpays">pays du·de la réal</div>
+          <select id="filter-realpays" aria-labelledby="label-realpays"><option value="">tous</option></select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-realgenre">réalisé par</div>
+          <select id="filter-realgenre" aria-labelledby="label-realgenre" title="une femme : au moins une femme à la réalisation">
+            <option value="">tous</option><option value="f">une femme</option><option value="h">un homme</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-rolegenre">premier rôle</div>
+          <select id="filter-rolegenre" aria-labelledby="label-rolegenre">
+            <option value="">tous</option><option value="f">une actrice</option><option value="h">un acteur</option>
+          </select>
+        </div>
+        <div class="filter-group" style="flex: 1 0 100%;">
+          <div class="filter-label">notes</div>
+          <div class="rating-chips" id="rating-chips">
+            <button class="rating-chip" data-rating="1">1★</button>
+            <button class="rating-chip" data-rating="2">2★</button>
+            <button class="rating-chip" data-rating="3">3★</button>
+            <button class="rating-chip" data-rating="4">4★</button>
+            <button class="rating-chip" data-rating="5">5★</button>
+            <span class="rating-chip-sep" aria-hidden="true"></span>
+            <button class="rating-chip fav" data-rating="6" title="coups de cœur">❤</button>
+          </div>
+        </div>
+        <div class="filter-group">
+          <div class="filter-label" id="label-sort">trier par</div>
+          <select id="sort" aria-labelledby="label-sort">
+            <option value="added_desc">date d'ajout (plus récent)</option>
+            <option value="date_vue_desc">date vue (plus récent)</option>
+            <option value="date_vue_asc">date vue (plus ancien)</option>
+            <option value="rating_desc">note (meilleure)</option>
+            <option value="title_asc">titre (a–z)</option>
+            <option value="year_desc">année de sortie (récent)</option>
+            <option value="year_asc">année de sortie (ancien)</option>
+          </select>
+        </div>
+        <div style="display: flex; align-items: flex-end;">
+          <button class="filter-reset" id="filter-reset">reset</button>
+        </div>
       </div>
-      <div class="discover-search-wrap">
-        <span class="search-icon">⌕</span>
-        <input class="search-input" id="discover-search" type="text" aria-label="chercher dans « à lyon »">
+      <!-- Découvrir : cherche dans la catégorie affichée -->
+      <div class="filter-bar" id="discover-controls" style="display: none;">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input class="search-input" id="discover-search" type="text" enterkeyhint="search" aria-label="chercher dans « à lyon »">
+        </div>
+        <div class="discover-filters">
+          <select id="discover-genre" aria-label="genre"><option value="">tous genres</option></select>
+          <select id="discover-country" aria-label="pays"><option value="">tous pays</option></select>
+          <select id="discover-decade" aria-label="période" title="période : disponible sur « tendances » et « tout »"><option value="">toutes périodes</option></select>
+          <select id="discover-sort" aria-label="trier par">
+            <option value="gouts">selon tes goûts</option>
+            <option value="pertinence">pertinence</option>
+            <option value="popularity.desc">populaires</option>
+            <option value="vote_average.desc">mieux notés</option>
+            <option value="primary_release_date.desc">sorties récentes</option>
+            <option value="release_date.asc">dates les plus proches</option>
+          </select>
+          <button class="discover-hide-toggle" id="discover-hide-collection"
+                  title="masquer les films déjà dans ma collection">masquer ma collec</button>
+        </div>
       </div>
     </div>
-
-    <!-- EXPLORER : recherche dans tout TMDB (films, séries, réals) -->
-    <div class="view-header discover-header" id="explorer-header" style="display: none;">
-      <div class="discover-filters">
-        <select id="explorer-genre" aria-label="genre"><option value="">tous genres</option></select>
-        <select id="explorer-country" aria-label="pays"><option value="">tous pays</option></select>
-        <select id="explorer-decade" aria-label="période"><option value="">toutes périodes</option></select>
-        <select id="explorer-sort" aria-label="trier par">
-          <option value="pertinence">pertinence</option>
-          <option value="popularity.desc">populaires</option>
-          <option value="vote_average.desc">mieux notés</option>
-          <option value="primary_release_date.desc">sorties récentes</option>
-        </select>
-        <button class="discover-hide-toggle" id="explorer-hide-collection"
-                title="masquer les films déjà dans ma collection">masquer ma collec</button>
-      </div>
-      <div class="discover-search-wrap">
-        <span class="search-icon">⌕</span>
-        <input class="search-input" id="explorer-search" type="text" aria-label="chercher un film, une série, un·e réal">
-      </div>
-    </div>
+    <!-- Recherche fermée : ce qui est resté actif, à enlever d'un toucher (majRappel) -->
+    <div class="rappel" id="rappel" role="group" aria-label="recherche et filtres actifs"></div>
 
     <!-- RECO VIEW HEADER (hidden by default) -->
     <div class="view-header reco-header" id="reco-header" style="display: none;">
@@ -187,76 +246,6 @@
       <div class="person-id" id="person-id"></div>
       <div class="person-tabs" id="person-tabs"></div>
       <div class="person-progress" id="person-progress"></div>
-    </div>
-
-    <div class="filter-panel" id="filter-panel">
-      <div class="filter-group">
-        <div class="filter-label" id="label-genre">genre</div>
-        <select id="filter-genre" aria-labelledby="label-genre"><option value="">tous</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-lieu">lieu</div>
-        <select id="filter-lieu" aria-labelledby="label-lieu"><option value="">tous</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-decade">décennie de sortie</div>
-        <select id="filter-decade" aria-labelledby="label-decade"><option value="">toutes</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-yearvu">année vue</div>
-        <select id="filter-yearvu" aria-labelledby="label-yearvu"><option value="">toutes</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-mois">mois vu</div>
-        <select id="filter-mois" aria-labelledby="label-mois"><option value="">tous</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-country">pays du film</div>
-        <select id="filter-country" aria-labelledby="label-country"><option value="">tous</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-realpays">pays du·de la réal</div>
-        <select id="filter-realpays" aria-labelledby="label-realpays"><option value="">tous</option></select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-realgenre">réalisé par</div>
-        <select id="filter-realgenre" aria-labelledby="label-realgenre" title="une femme : au moins une femme à la réalisation">
-          <option value="">tous</option><option value="f">une femme</option><option value="h">un homme</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-rolegenre">premier rôle</div>
-        <select id="filter-rolegenre" aria-labelledby="label-rolegenre">
-          <option value="">tous</option><option value="f">une actrice</option><option value="h">un acteur</option>
-        </select>
-      </div>
-      <div class="filter-group" style="flex: 1 0 100%;">
-        <div class="filter-label">notes</div>
-        <div class="rating-chips" id="rating-chips">
-          <button class="rating-chip" data-rating="1">1★</button>
-          <button class="rating-chip" data-rating="2">2★</button>
-          <button class="rating-chip" data-rating="3">3★</button>
-          <button class="rating-chip" data-rating="4">4★</button>
-          <button class="rating-chip" data-rating="5">5★</button>
-          <span class="rating-chip-sep" aria-hidden="true"></span>
-          <button class="rating-chip fav" data-rating="6" title="coups de cœur">❤</button>
-        </div>
-      </div>
-      <div class="filter-group">
-        <div class="filter-label" id="label-sort">trier par</div>
-        <select id="sort" aria-labelledby="label-sort">
-          <option value="added_desc">date d'ajout (plus récent)</option>
-          <option value="date_vue_desc">date vue (plus récent)</option>
-          <option value="date_vue_asc">date vue (plus ancien)</option>
-          <option value="rating_desc">note (meilleure)</option>
-          <option value="title_asc">titre (a–z)</option>
-          <option value="year_desc">année de sortie (récent)</option>
-          <option value="year_asc">année de sortie (ancien)</option>
-        </select>
-      </div>
-      <div style="display: flex; align-items: flex-end;">
-        <button class="filter-reset" id="filter-reset">reset</button>
-      </div>
     </div>
 
     <div class="results-header" id="results-header">
@@ -619,6 +608,6 @@
 
 <!-- Code : app.js (même règle pour le numéro v=). Aucun code dans la page elle-même :
      la politique de sécurité bloquerait tout script ou onclick= écrit ici. -->
-<script src="app.js?v=56"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>

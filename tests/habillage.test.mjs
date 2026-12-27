@@ -36,17 +36,20 @@ test('H1 : bandeau de « vus » (coups de cœur, heures)', () => {
   assert.ok(b.anneau.includes('10 heures'), b.anneau);
 });
 
-test('H1 : bandeau de Découvrir, d\'Explorer et de la Reco', () => {
+test('H1 : bandeau de Découvrir, de « tout » et de la Reco', () => {
   const { ctx } = chargerApp();
   const d = ctx.donneesBandeau('discover', FILMS, ctxDe());
   assert.deepEqual([d.ch, d.gros, d.mot, d.sous, d.n], ['04', 'à lyon', true, 'découvrir · 10 salles · 7 prochains jours', '40']);
   assert.equal(ctx.donneesBandeau('discover', FILMS, ctxDe({ categorie: 'trending' })).sous, 'découvrir · cette semaine');
-  const vide = ctx.donneesBandeau('explorer', FILMS, ctxDe());
-  assert.deepEqual([vide.gros, vide.n, vide.l], ['explorer', '?', 'cherche']);
-  const e = ctx.donneesBandeau('explorer', FILMS, ctxDe({ recherche: 'Varda', cartes: 12 }));
-  assert.deepEqual([e.ch, e.gros, e.n, e.l], ['05', '« Varda »', '12', 'résultats']);
+  // « tout » : la couleur et le motif de l'ancienne page Explorer
+  const vide = ctx.donneesBandeau('discover', FILMS, ctxDe({ categorie: 'tout' }));
+  assert.deepEqual([vide.ch, vide.gros, vide.n, vide.l, vide.couleur, vide.teinte, vide.graine], ['04', 'tout', '?', 'cherche', 'var(--orange)', 300, 31]);
+  const e = ctx.donneesBandeau('discover', FILMS, ctxDe({ categorie: 'tout', recherche: 'Varda', cartes: 12 }));
+  assert.deepEqual([e.ch, e.gros, e.n, e.l], ['04', '« Varda »', '12', 'résultats']);
+  // Ailleurs, le texte tapé ne change pas le titre
+  assert.equal(ctx.donneesBandeau('discover', FILMS, ctxDe({ recherche: 'Varda' })).gros, 'à lyon');
   const r = ctx.donneesBandeau('reco', FILMS, ctxDe({ cartes: 24 }));
-  assert.deepEqual([r.ch, r.gros, r.n, r.sous], ['06', '24', '29', 'pour toi · novembre 2026']);
+  assert.deepEqual([r.ch, r.gros, r.n, r.sous], ['05', '24', '29', 'pour toi · novembre 2026']);
 });
 
 test('H1 : pas de bandeau sur une filmographie', () => {

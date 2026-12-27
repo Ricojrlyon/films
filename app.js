@@ -3,7 +3,7 @@
 
 // Tri par défaut des catégories de Découvrir qui ont le leur (voir
 // discoverSortDefaut ; les autres partent de la popularité)
-const DISCOVER_TRI_DEFAUT = { upcoming: 'release_date.asc', lyon: 'gouts' };
+const DISCOVER_TRI_DEFAUT = { upcoming: 'release_date.asc', lyon: 'gouts', tout: 'pertinence' };
 // Mois et lieux de visionnage, partagés par les formulaires, les stats et la Reco
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -64,22 +64,21 @@ const TAB_SORT_DEFAULTS = {
 const state = {
   films: [],
   filtered: [],
-  view: 'a_voir',           // 'a_voir' | 'vu' | 'discover' | 'explorer' | 'reco' | 'person' (filmographie)
+  view: 'a_voir',           // 'a_voir' | 'vu' | 'discover' | 'reco' | 'person' (filmographie)
   filters: filtresVides('a_voir'), // status : suit l'onglet (à voir / vus)
   sort: TAB_SORT_DEFAULTS.a_voir,
   page: 1,
   pageSize: 60,
   // Discover view
   discoverCategory: 'lyon',   // catégorie ouverte en arrivant sur Découvrir
+  discoverAvantTout: 'lyon',  // celle d'avant « tout », vide sans recherche
   discoverLimits: {},   // clé de liste -> nombre de films demandés (« charger plus »)
   discoverFilters: { genre: '', country: '', decade: '', sort: 'popularity.desc', hideCollection: false },
-  // « prochainement » et « à lyon » ont chacun leur tri (voir discoverSortDefaut)
+  toutFilters: { genre: '', country: '', decade: '', hideCollection: false }, // ceux de « tout », à part
+  // « prochainement », « à lyon » et « tout » ont chacun leur tri (voir discoverSortDefaut)
   discoverSortsPropres: { ...DISCOVER_TRI_DEFAUT }, // le tri choisi par catégorie, au départ celui par défaut
   discoverCache: {},       // { 'catégorie|genre|pays': [items] } — session cache
   discoverSearchTimer: null,
-  explorerSearchTimer: null,
-  // Explorer : mêmes filtres que Découvrir, à part (« pertinence » : l'ordre de TMDB)
-  explorerFilters: { genre: '', country: '', decade: '', sort: 'pertinence', hideCollection: false },
   lastTmdbItems: null,      // dernière liste TMDB affichée (re-rendu du masquage sans refetch)
   // Reco view
   recoPool: null,           // full ranked candidates
@@ -424,11 +423,22 @@ function sortList(list, sortKey) {
   }
 }
 
+// Les commandes de la collection montrent l'état (state.filters, state.sort)
+function montrerFiltres() {
+  const f = state.filters;
+  document.getElementById('search').value = f.search;
+  document.getElementById('sort').value = state.sort;
+  FILTRES_LISTES.forEach(([id, k]) => { document.getElementById(id).value = f[k]; });
+  document.querySelectorAll('#rating-chips .rating-chip').forEach(c =>
+    c.classList.toggle('active', f.ratings.has(parseInt(c.dataset.rating, 10))));
+}
+
+// Année vue, mois et note ne jouent pas sur « à voir » (comme applyFilters)
+const filtreUtile = k => state.filters.status !== 'a_voir' || !['yearvu', 'mois', 'ratings'].includes(k);
 function updateFilterBadge() {
   const f = state.filters;
-  const surVus = f.status !== 'a_voir'; // comme applyFilters
-  let active = FILTRES_LISTES.map(([, k]) => k).filter(k => f[k] && (surVus || (k !== 'yearvu' && k !== 'mois'))).length;
-  if (f.ratings.size > 0 && surVus) active++;
+  let active = FILTRES_LISTES.filter(([, k]) => f[k] && filtreUtile(k)).length;
+  if (f.ratings.size > 0 && filtreUtile('ratings')) active++;
   const badge = document.getElementById('filter-badge');
   if (active > 0) {
     badge.style.display = '';
@@ -584,58 +594,167 @@ function buildCard(f) {
 // ============================================================
 // VIEW MANAGEMENT (une vue par icône du menu, et la filmographie)
 // ============================================================
-// Menu flottant : une seule icône allumée, celle de la page à l'écran
-// (aucune sur une filmographie)
+// Menu flottant : une seule icône allumée, celle de la page à l'écran, ou la
+// loupe quand la recherche est ouverte (aucune sur une filmographie)
 function majMenu() {
-  const stats = document.body.classList.contains('vue-stats');
-  document.querySelectorAll('#status-tabs .tab').forEach(t =>
-    t.classList.toggle('active', stats ? t.dataset.page === 'stats' : t.dataset.view === state.view));
+  const stats = document.body.classList.contains('vue-stats'), cherche = rechercheOuverte();
+  document.querySelectorAll('#status-tabs .tab').forEach(t => t.classList.toggle('active',
+    t.id === 'chercher' ? cherche : !cherche && (stats ? t.dataset.page === 'stats' : t.dataset.view === state.view)));
+  document.getElementById('chercher').setAttribute('aria-expanded', cherche);
+  majRappel();
+}
+
+// Haut de la page : seulement ce qui sert à la vue (state.view)
+function majZones() {
+  const montrer = (id, vues) => { document.getElementById(id).style.display = vues.includes(state.view) ? '' : 'none'; };
+  montrer('collection-controls', ['a_voir', 'vu']);
+  montrer('discover-categories', ['discover']);
+  montrer('discover-controls', ['discover']);
+  montrer('reco-header', ['reco']);
+  montrer('person-header', ['person']);
+  document.getElementById('results-header').style.display = '';
+  document.getElementById('collection-page').style.minHeight = ''; // posée par basculerRecherche
+  ouvrirPanneau(false);
+}
+
+// Panneau « + filtres » de la collection, et son bouton
+const panneauOuvert = () => document.getElementById('filter-panel').classList.contains('open');
+function ouvrirPanneau(oui) {
+  document.getElementById('filter-panel').classList.toggle('open', oui);
+  document.getElementById('filter-toggle').setAttribute('aria-expanded', oui);
+  document.getElementById('filter-toggle-label').textContent = oui ? '− filtres' : '+ filtres';
 }
 
 function setView(view) {
+  basculerRecherche(false);
   state.view = view;
   majMenu();
-
-  const isCollection = (view === 'a_voir' || view === 'vu');
-  const isDiscover = view === 'discover';
-  const isExplorer = view === 'explorer';
-  const isReco = view === 'reco';
-
-  // Show/hide UI per view
-  document.getElementById('collection-controls').style.display = isCollection ? '' : 'none';
-  document.getElementById('filter-panel').classList.remove('open');
-  // Resynchroniser le bouton du tiroir (label + aria) sur l'état fermé
-  const ftBtn = document.getElementById('filter-toggle');
-  if (ftBtn) {
-    ftBtn.setAttribute('aria-expanded', 'false');
-    const ftLabel = document.getElementById('filter-toggle-label');
-    if (ftLabel) ftLabel.textContent = '+ filtres';
-  }
-  document.getElementById('discover-header').style.display = isDiscover ? '' : 'none';
-  document.getElementById('explorer-header').style.display = isExplorer ? '' : 'none';
-  document.getElementById('reco-header').style.display = isReco ? '' : 'none';
-  document.getElementById('person-header').style.display = 'none';
-
-  // Trigger view-specific render
-  if (isCollection) {
+  majZones();
+  if (view === 'a_voir' || view === 'vu') {
     state.filters.status = view;
-    state.sort = TAB_SORT_DEFAULTS[view] || 'date_vue_desc';
+    state.sort = TAB_SORT_DEFAULTS[view];
     document.getElementById('sort').value = state.sort;
     applyFilters();
-  } else if (isDiscover) {
+  } else if (view === 'discover') {
     initDiscoverFilterOptions();
-    // Une recherche était affichée (retour d'une fiche, d'une filmographie,
-    // d'un autre onglet) : la rendre, pas la catégorie sous une case remplie
-    const q = (document.getElementById('discover-search').value || '').trim();
-    if (q.length >= 2) handleDiscoverSearch(q);
-    else fetchAndRenderDiscover(state.discoverCategory);
-  } else if (isExplorer) {
-    initDiscoverFilterOptions();
-    afficherExplorer();
-  } else if (isReco) {
+    afficherDecouvrir();
+  } else if (view === 'reco') {
     fetchAndRenderReco();
   }
   majHabillage(); // bandeau de la page tout de suite, avant même la grille
+}
+
+// ============================================================
+// « CHERCHER » : la loupe du menu (2026-12-27, comme sur *nocturne)
+// ============================================================
+// Elle épingle en haut de l'écran la recherche et les filtres de la page
+// (#recherche ; body.recherche-ouverte, style.css). Sur téléphone, ils sont
+// cachés sans elle. C'est une étape de l'historique : « précédent » la referme.
+const telephone = () => matchMedia('(max-width: 760px)').matches; // comme style.css
+const rechercheOuverte = () => document.body.classList.contains('recherche-ouverte');
+const champRecherche = () => document.getElementById(state.view === 'discover' ? 'discover-search' : 'search');
+
+// Ouvre ou ferme la recherche sans rien bouger sous le doigt : ce qui
+// apparaît ou disparaît au-dessus des films est rattrapé par le défilement
+function basculerRecherche(oui) {
+  if (oui === rechercheOuverte()) return;
+  const grille = document.getElementById('grid');
+  const avant = grille.getBoundingClientRect().top;
+  document.body.classList.toggle('recherche-ouverte', oui);
+  if (!oui) ouvrirPanneau(false);
+  majMenu();
+  window.scrollBy(0, grille.getBoundingClientRect().top - avant);
+  if (!oui) navY = window.scrollY; // la place à retrouver est celle d'une recherche fermée
+  else if (telephone()) {
+    // Une liste devenue courte ne doit pas faire remonter la page
+    const page = document.getElementById('collection-page');
+    page.style.minHeight = Math.ceil(ecartResultats() + window.innerHeight - page.getBoundingClientRect().top + 120) + 'px'; // et la place du rappel
+  }
+}
+
+// De combien défiler pour que la liste commence juste sous la barre épinglée
+// (sur téléphone : les catégories de Découvrir d'abord, sans compter « + filtres »)
+function ecartResultats() {
+  const liste = document.getElementById('results-header').style.display ? 'grid' : 'results-header';
+  const debut = document.getElementById(telephone() && state.view === 'discover' ? 'discover-categories' : liste);
+  const barre = telephone() ? champRecherche().closest('.filter-bar') : document.getElementById('recherche');
+  return debut.getBoundingClientRect().top - barre.getBoundingClientRect().bottom - 28;
+}
+// Autre texte ou autre filtre, loin dans la liste : revenir au début de la nouvelle
+function revenirAuxResultats() {
+  if (rechercheOuverte()) window.scrollBy(0, Math.min(0, ecartResultats()));
+}
+
+// À appeler pendant le toucher : sans quoi l'iPhone n'ouvre pas son clavier
+function ouvrirRecherche() {
+  if (!rechercheOuverte()) {
+    // « Précédent » refermera la recherche là où l'on est, sans que le navigateur défile
+    try { history.scrollRestoration = 'manual'; } catch { /* vieux navigateur */ }
+    basculerRecherche(true);
+    // Haut de page sur téléphone : la liste monte sous la barre, le clavier prend le bas
+    if (telephone()) window.scrollBy(0, Math.max(0, ecartResultats()));
+    navLater('open');
+  }
+  champRecherche().focus({ preventScroll: true });
+}
+function fermerRecherche() {
+  basculerRecherche(false);
+  navLater('close');
+}
+function toucherLoupe() {
+  if (rechercheOuverte()) { fermerRecherche(); return; }
+  // Stats, reco, filmographie : rien à y chercher, donc partout
+  const stats = document.body.classList.contains('vue-stats');
+  if (stats || state.view === 'reco' || state.view === 'person') {
+    if (stats) showPage('collection');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (state.discoverCategory !== 'tout') document.getElementById('discover-search').value = '';
+    state.discoverCategory = 'tout';
+    setView('discover');
+  }
+  ouvrirRecherche();
+}
+
+// Recherche, filtres et tri actifs sur la page : [[texte, l'enlever], …].
+// Enlever passe par la commande elle-même, comme à la main.
+function reglagesActifs() {
+  const decouvrir = state.view === 'discover', liste = [];
+  if (document.body.classList.contains('vue-stats') || !(decouvrir || state.view === 'a_voir' || state.view === 'vu')) return liste;
+  const q = decouvrir ? rechercheDecouvrir() : state.filters.search.trim();
+  if (q.length >= (decouvrir ? 2 : 1)) liste.push(['« ' + q + ' »', () => { const c = champRecherche(); c.value = ''; c.dispatchEvent(new Event('input')); }]);
+  const choix = (id, defaut = '') => {
+    const sel = document.getElementById(id);
+    if (sel.disabled || sel.value === defaut || !sel.value) return;
+    const nom = sel.getAttribute('aria-label') || document.getElementById(sel.getAttribute('aria-labelledby')).textContent;
+    liste.push([nom + ' : ' + sel.selectedOptions[0].textContent.toLowerCase(), () => { sel.value = defaut; sel.dispatchEvent(new Event('change')); }]);
+  };
+  const bouton = (b, texte) => liste.push([texte, () => b.click()]);
+  if (decouvrir) {
+    ['discover-genre', 'discover-country', 'discover-decade'].forEach(id => choix(id));
+    choix('discover-sort', discoverSortDefaut(state.discoverCategory));
+    if (filtresDecouvrir().hideCollection) bouton(document.getElementById('discover-hide-collection'), 'sans ma collec');
+  } else {
+    FILTRES_LISTES.filter(([, k]) => filtreUtile(k)).forEach(([id]) => choix(id));
+    if (filtreUtile('ratings')) document.querySelectorAll('#rating-chips .rating-chip.active').forEach(b => bouton(b, 'note : ' + b.textContent));
+    choix('sort', TAB_SORT_DEFAULTS[state.view]);
+  }
+  return liste;
+}
+// Recherche fermée, le rappel de ce qui réduit la liste (téléphone), et leur
+// nombre sur la loupe, partout
+function majRappel() {
+  const actifs = reglagesActifs();
+  document.getElementById('rappel').replaceChildren(...actifs.map(([texte, enlever]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = texte + ' ✕';
+    b.setAttribute('aria-label', 'enlever ' + texte);
+    b.addEventListener('click', enlever);
+    return b;
+  }));
+  const n = document.getElementById('chercher-n');
+  n.hidden = !actifs.length;
+  n.textContent = actifs.length || '';
 }
 
 // ============================================================
@@ -643,19 +762,22 @@ function setView(view) {
 // ============================================================
 // Catégories sans fenêtre de dates imposée : la décennie s'y applique
 // (« au cinéma » et « prochainement » ont la leur)
-const discoverAvecPeriode = category => category === 'trending' || category === 'explorer';
+const discoverAvecPeriode = category => category === 'trending' || category === 'tout';
+// Les catégories partagent leurs filtres ; « tout » a les siens
+const filtresDecouvrir = (category = state.discoverCategory) => category === 'tout' ? state.toutFilters : state.discoverFilters;
+const rechercheDecouvrir = () => document.getElementById('discover-search').value.trim();
 
 // Tri par défaut : « prochainement » montre d'abord les sorties en salle en
 // France les plus proches (cette semaine, puis la suivante…), « à lyon » les
 // films selon les goûts du propriétaire (voir classerSelonGouts), « au cinéma »
-// et « tendances » la popularité. Le tri choisi sur « prochainement » ou
-// « à lyon » leur reste propre.
+// et « tendances » la popularité, « tout » l'ordre de TMDB (« pertinence »).
+// Le tri choisi sur « prochainement », « à lyon » ou « tout » leur reste propre.
 const discoverSortDefaut = category => DISCOVER_TRI_DEFAUT[category] || 'popularity.desc';
 
 // Filtres effectifs pour une catégorie : la décennie ne s'applique que sur
-// « tendances »
+// « tendances » et « tout »
 function discoverEffectiveFilters(category) {
-  const f = state.discoverFilters;
+  const f = filtresDecouvrir(category);
   return {
     genre: f.genre || '',
     country: f.country || '',
@@ -679,26 +801,23 @@ async function initDiscoverFilterOptions() {
   if (!discoverCountriesLoaded) {
     discoverCountriesLoaded = true;
     // Pays : la table ISO déjà utilisée pour les fiches, en français, triée par nom
-    // (mêmes listes pour Découvrir et Explorer)
     const pays = Object.entries(ISO_TO_COUNTRY)
       .map(([code, name]) => [code, countryFr(name)])
       .sort((a, b) => a[1].localeCompare(b[1], 'fr'));
-    for (const csel of [document.getElementById('discover-country'), document.getElementById('explorer-country')]) {
-      pays.forEach(([code, name]) => {
-        const o = document.createElement('option');
-        o.value = code;
-        o.textContent = name.toLowerCase();
-        csel.appendChild(o);
-      });
-    }
-    // Décennies (pertinentes sur « tendances » et Explorer)
-    for (const dsel of [document.getElementById('discover-decade'), document.getElementById('explorer-decade')]) {
-      for (let d = 2020; d >= 1950; d -= 10) {
-        const o = document.createElement('option');
-        o.value = String(d);
-        o.textContent = 'années ' + d;
-        dsel.appendChild(o);
-      }
+    const csel = document.getElementById('discover-country');
+    pays.forEach(([code, name]) => {
+      const o = document.createElement('option');
+      o.value = code;
+      o.textContent = name.toLowerCase();
+      csel.appendChild(o);
+    });
+    // Décennies (pertinentes sur « tendances » et « tout »)
+    const dsel = document.getElementById('discover-decade');
+    for (let d = 2020; d >= 1950; d -= 10) {
+      const o = document.createElement('option');
+      o.value = String(d);
+      o.textContent = 'années ' + d;
+      dsel.appendChild(o);
     }
   }
   if (!discoverGenresLoaded) {
@@ -706,15 +825,16 @@ async function initDiscoverFilterOptions() {
       const r = await tmdbFetch(`${TMDB_BASE}/genre/movie/list?api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR`);
       if (!r.ok) return;
       const genres = (await r.json()).genres || [];
-      for (const gsel of [document.getElementById('discover-genre'), document.getElementById('explorer-genre')]) {
-        genres.forEach(g => {
-          const o = document.createElement('option');
-          o.value = g.id;
-          o.textContent = g.name.toLowerCase();
-          gsel.appendChild(o);
-        });
-      }
+      if (discoverGenresLoaded) return; // un second passage est arrivé avant
       discoverGenresLoaded = true;
+      const gsel = document.getElementById('discover-genre');
+      genres.forEach(g => {
+        const o = document.createElement('option');
+        o.value = g.id;
+        o.textContent = g.name.toLowerCase();
+        gsel.appendChild(o);
+      });
+      majEnteteDiscover(); // un genre déjà choisi (« précédent ») se montre enfin
     } catch { /* réseau — retenté au prochain passage dans la vue */ }
   }
 }
@@ -739,40 +859,69 @@ function lireCategorie(category, onProgress) {
   return lecture;
 }
 
-// En-tête de Découvrir pour une catégorie : pastille active, filtres, tri,
-// texte de la case de recherche (qui cherche dans cette catégorie)
-function majEnteteDiscover(category) {
-  state.discoverCategory = category;
-  // Update active pill
-  document.querySelectorAll('#discover-categories .explorer-cat').forEach(p => p.classList.toggle('active', p.dataset.cat === category));
-  // La décennie n'a de sens que sur « tendances »
-  const decadeSel = document.getElementById('discover-decade');
-  if (decadeSel) decadeSel.disabled = !discoverAvecPeriode(category);
-  // Marquage visuel des filtres actifs
-  ['discover-genre', 'discover-country', 'discover-decade'].forEach(id => {
+// En-tête de Découvrir pour la catégorie affichée : pastille active, filtres,
+// tri, nom de la case de recherche (qui cherche dans cette catégorie)
+function majEnteteDiscover() {
+  const category = state.discoverCategory, f = filtresDecouvrir();
+  document.querySelectorAll('#discover-categories .pastille').forEach(p => p.classList.toggle('active', p.dataset.cat === category));
+  // La décennie n'a de sens que sur « tendances » et « tout »
+  document.getElementById('discover-decade').disabled = !discoverAvecPeriode(category);
+  [['discover-genre', f.genre], ['discover-country', f.country], ['discover-decade', f.decade]].forEach(([id, v]) => {
     const sel = document.getElementById(id);
-    if (sel) sel.classList.toggle('active', !!sel.value && !sel.disabled);
+    sel.value = v;
+    sel.classList.toggle('active', !!v && !sel.disabled); // marquage visuel
   });
+  document.getElementById('discover-hide-collection').classList.toggle('active', f.hideCollection);
+  // « dates les plus proches » n'a de sens que pour « prochainement », et
+  // « sorties récentes » (de la plus récente à la plus ancienne) pas pour lui
   const sortSel = document.getElementById('discover-sort');
-  if (sortSel) {
-    // « dates les plus proches » n'a de sens que pour « prochainement », et
-    // « sorties récentes » (de la plus récente à la plus ancienne) pas pour lui
-    sortSel.querySelector('option[value="release_date.asc"]').hidden = category !== 'upcoming';
-    sortSel.querySelector('option[value="gouts"]').hidden = category !== 'lyon';
-    sortSel.querySelector('option[value="primary_release_date.desc"]').hidden = category === 'upcoming';
-    sortSel.value = discoverEffectiveFilters(category).sort; // le tri de cette catégorie
-    sortSel.classList.toggle('active', sortSel.value !== discoverSortDefaut(category));
+  sortSel.querySelector('option[value="release_date.asc"]').hidden = category !== 'upcoming';
+  sortSel.querySelector('option[value="gouts"]').hidden = category !== 'lyon';
+  sortSel.querySelector('option[value="pertinence"]').hidden = category !== 'tout';
+  sortSel.querySelector('option[value="primary_release_date.desc"]').hidden = category === 'upcoming';
+  sortSel.value = discoverEffectiveFilters(category).sort; // le tri de cette catégorie
+  sortSel.classList.toggle('active', sortSel.value !== discoverSortDefaut(category));
+  const pill = document.querySelector(`#discover-categories .pastille[data-cat="${category}"]`);
+  document.getElementById('discover-search').setAttribute('aria-label',
+    category === 'tout' ? 'chercher un film, une série, un·e réal' : 'chercher dans « ' + pill.textContent + ' »');
+  majRappel();
+}
+
+// « tout » sans recherche ni filtre : rien à afficher, que son mode d'emploi
+// (d : les réglages de Découvrir, du moment ou d'une étape de l'historique)
+const toutVide = (d = navDecouvrir()) => d.categorie === 'tout' && d.recherche.trim().length < 2
+  && !(d.tout.genre || d.tout.country || d.tout.decade || d.tris.tout !== DISCOVER_TRI_DEFAUT.tout);
+
+// La catégorie affichée : ce que donne sa recherche si la case est remplie
+// (aussi au retour d'une fiche, d'une filmographie, d'une autre page), sinon sa liste
+function afficherDecouvrir() {
+  const q = rechercheDecouvrir();
+  if (q.length >= 2) handleDiscoverSearch(q);
+  else fetchAndRenderDiscover(state.discoverCategory);
+}
+function changerCategorie(category) {
+  // « tout » cherche partout ce qui vient d'être tapé ; ailleurs, on repart de la liste
+  if (category !== 'tout') {
+    document.getElementById('discover-search').value = '';
+    state.discoverAvantTout = category;
   }
-  const pill = document.querySelector(`#discover-categories .explorer-cat[data-cat="${category}"]`);
-  document.getElementById('discover-search').setAttribute('aria-label', 'chercher dans « ' + (pill ? pill.textContent : category) + ' »');
+  state.discoverCategory = category;
+  afficherDecouvrir();
+  navLater('tab');
 }
 
 async function fetchAndRenderDiscover(category) {
-  majEnteteDiscover(category);
+  majEnteteDiscover();
   const grid = document.getElementById('grid');
   const countEl = document.getElementById('result-count');
-  const resultsHeader = document.getElementById('results-header');
-  resultsHeader.style.display = '';
+  const vide = toutVide();
+  document.getElementById('results-header').style.display = vide ? 'none' : '';
+  if (vide) {
+    renderTmdbGrid([]);
+    document.getElementById('empty').style.display = 'none';
+    grid.innerHTML = '<div class="mode-emploi">tape au moins deux lettres : un titre de film ou de série, un nom de réal ou d’acteur·ice. une année à la fin précise la recherche (ex. « play 2019 »). sans recherche, les filtres parcourent tous les films.</div>';
+    return;
+  }
 
   // Session cache
   const cacheKey = discoverCacheKey(category);
@@ -787,7 +936,7 @@ async function fetchAndRenderDiscover(category) {
   // La vue, la catégorie, les filtres ou une recherche tapée entre-temps
   // (case remplie) ont pu changer pendant le chargement : ne pas écraser la grille
   const perimee = () => state.view !== 'discover' || cacheKey !== discoverCacheKey(state.discoverCategory)
-    || (document.getElementById('discover-search').value || '').trim().length >= 2;
+    || rechercheDecouvrir().length >= 2;
   try {
     const results = await lireCategorie(category, (fait, total) => {
       // Progression seulement sur l'écran de chargement de cette liste
@@ -823,8 +972,7 @@ async function loadMoreDiscover() {
     state.discoverLimits[cacheKey] = limite;
     state.discoverCache[cacheKey] = results;
     // Autre vue, autre catégorie ou recherche en cours : la liste attendra
-    const recherche = (document.getElementById('discover-search').value || '').trim();
-    if (state.view !== 'discover' || cacheKey !== discoverCacheKey(state.discoverCategory) || recherche.length >= 2) return;
+    if (state.view !== 'discover' || cacheKey !== discoverCacheKey(state.discoverCategory) || rechercheDecouvrir().length >= 2) return;
     renderTmdbGrid(results);
   } catch (e) {
     showToast(messageErreur(e), 'error');
@@ -844,14 +992,20 @@ function titreCorrespond(it, query) {
 }
 
 // Case de recherche de Découvrir (depuis le 2026-11-13) : elle cherche dans
-// la catégorie affichée seulement, avec ses filtres. La recherche dans tout
-// TMDB est dans l'onglet « explorer ».
+// la catégorie affichée seulement, avec ses filtres.
 // - « à lyon » : tout le programme de la semaine, pas seulement les films affichés ;
 // - « au cinéma », « tendances », « prochainement » : la liste lue (et ce que
-//   « charger plus » y a ajouté).
+//   « charger plus » y a ajouté) ;
+// - « tout » : films, séries et réals de tout TMDB, dont la recherche ne filtre
+//   pas : filtrés et triés ici (filtrerRecherche). Sans recherche, ses filtres
+//   parcourent tout le catalogue de films (/discover/movie).
+let toutDerniere = null; // { q, results } : la réponse TMDB, refiltrée sans relecture
 async function rechercherDansCategorie(category, query) {
-  if (category === 'lyon') return tmdbBrowse('lyon', { ...discoverEffectiveFilters('lyon'), q: query }, Infinity);
-  return (await lireCategorie(category)).filter(it => titreCorrespond(it, query));
+  const f = discoverEffectiveFilters(category);
+  if (category === 'lyon') return tmdbBrowse('lyon', { ...f, q: query }, Infinity);
+  if (category !== 'tout') return (await lireCategorie(category)).filter(it => titreCorrespond(it, query));
+  if (!toutDerniere || toutDerniere.q !== query) toutDerniere = { q: query, results: await tmdbSearch(query) };
+  return filtrerRecherche(toutDerniere.results, f);
 }
 
 let discoverSearchSeq = 0;
@@ -860,11 +1014,7 @@ async function handleDiscoverSearch(query) {
   // Jeton de séquence : une réponse lente ne doit pas écraser celle d'une frappe plus récente
   const seq = ++discoverSearchSeq;
   const category = state.discoverCategory;
-  if (!query || query.length < 2) {
-    fetchAndRenderDiscover(category); // la liste de la catégorie
-    return;
-  }
-  majEnteteDiscover(category);
+  majEnteteDiscover();
   document.getElementById('results-header').style.display = '';
   const cle = discoverCacheKey(category) + '|' + query;
   if (discoverDerniereRecherche && discoverDerniereRecherche.cle === cle) {
@@ -880,7 +1030,7 @@ async function handleDiscoverSearch(query) {
   // recherche ou vider la case pendant le chargement
   const perimee = () => seq !== discoverSearchSeq || state.view !== 'discover'
     || discoverCacheKey(state.discoverCategory) + '|' + query !== cle
-    || (document.getElementById('discover-search').value || '').trim() !== query;
+    || rechercheDecouvrir() !== query;
   try {
     const results = await rechercherDansCategorie(category, query);
     if (perimee()) return;
@@ -893,30 +1043,12 @@ async function handleDiscoverSearch(query) {
   }
 }
 
-// ============================================================
-// EXPLORER : recherche dans tout TMDB
-// ============================================================
-// Onglet ajouté le 2026-11-13 entre « découvrir » et « reco » : films, séries
-// et réals de tout le catalogue TMDB (c'était avant la case de Découvrir).
-// Mêmes filtres que Découvrir (genre, pays, période, tri, « masquer ma
-// collec »), à eux : state.explorerFilters.
-// - Avec une recherche : les résultats de TMDB, filtrés et triés ici (la
-//   recherche TMDB ne filtre pas). Le pays vient du profil de chaque film
-//   (recoProfile, gardé 60 jours), lu pour les 80 premiers résultats au plus.
-// - Sans recherche, avec un filtre ou un tri : tout le catalogue de films
-//   TMDB filtré (/discover/movie, comme « tendances » filtré).
-// - Ni l'un ni l'autre : ce qu'on peut y chercher.
-let explorerSeq = 0;
-let explorerDerniere = null; // { q, results } : la réponse TMDB, refiltrée sans relecture
-const explorerListes = new Map(); // filtres -> lecture du catalogue (sans recherche), pour la visite
 // Genres TMDB : quelques genres de séries ont un autre numéro que celui des films
 const GENRE_SERIE = { 28: 10759, 12: 10759, 878: 10765, 14: 10765, 10752: 10768 };
 
-function explorerFiltresActifs(f) {
-  return !!(f.genre || f.country || f.decade || f.sort !== 'pertinence');
-}
-
-// Résultats d'une recherche passés aux filtres et au tri d'Explorer (40 au plus)
+// Résultats d'une recherche dans tout TMDB passés aux filtres et au tri de
+// « tout » (40 au plus). Le pays vient du profil de chaque film (recoProfile,
+// gardé 60 jours), lu pour les 80 premiers résultats au plus.
 async function filtrerRecherche(items, f) {
   let out = items;
   if (f.genre) {
@@ -950,70 +1082,6 @@ async function filtrerRecherche(items, f) {
   return out.slice(0, 40);
 }
 
-// Listes actives et case de tri, comme sur Découvrir
-function majEnteteExplorer() {
-  const f = state.explorerFilters;
-  [['explorer-genre', f.genre], ['explorer-country', f.country], ['explorer-decade', f.decade]].forEach(([id, v]) => {
-    const sel = document.getElementById(id);
-    sel.classList.toggle('active', !!v);
-  });
-  document.getElementById('explorer-sort').classList.toggle('active', f.sort !== 'pertinence');
-  document.getElementById('explorer-hide-collection').classList.toggle('active', f.hideCollection);
-}
-
-async function afficherExplorer() {
-  const seq = ++explorerSeq; // une réponse encore en route ne remplit plus la grille
-  const q = (document.getElementById('explorer-search').value || '').trim();
-  const f = { ...state.explorerFilters };
-  majEnteteExplorer();
-  const grid = document.getElementById('grid');
-  const countEl = document.getElementById('result-count');
-  ['discover-more-wrap', 'load-more-wrap'].forEach(id => { document.getElementById(id).style.display = 'none'; });
-  if (q.length < 2 && !explorerFiltresActifs(f)) {
-    if (posterObserver) posterObserver.disconnect();
-    state.lastTmdbItems = [];
-    ['results-header', 'empty'].forEach(id => { document.getElementById(id).style.display = 'none'; });
-    grid.innerHTML = '<div class="explorer-invite">tape au moins deux lettres : un titre de film ou de série, un nom de réal ou d’acteur·ice. une année à la fin précise la recherche (ex. « play 2019 »). sans recherche, les filtres parcourent tous les films.</div>';
-    return;
-  }
-  document.getElementById('results-header').style.display = '';
-  const attente = texte => {
-    document.getElementById('empty').style.display = 'none';
-    grid.innerHTML = `<div style="grid-column: 1/-1; min-height: 100vh; text-align: center; padding: 40px; color: var(--ink-mute); font-style: italic;">${texte}</div>`;
-    countEl.textContent = '…';
-  };
-  // Autre frappe, autre filtre, autre vue pendant la lecture : ne rien écraser
-  const perimee = () => seq !== explorerSeq || state.view !== 'explorer'
-    || (document.getElementById('explorer-search').value || '').trim() !== q;
-  try {
-    let items;
-    if (q.length >= 2) {
-      if (!explorerDerniere || explorerDerniere.q !== q) {
-        attente('recherche…');
-        const results = await tmdbSearch(q);
-        if (perimee()) return;
-        explorerDerniere = { q, results };
-      }
-      items = await filtrerRecherche(explorerDerniere.results, f);
-    } else {
-      const cle = [f.genre, f.country, f.decade, f.sort].join('|');
-      if (!explorerListes.has(cle)) {
-        attente('chargement tmdb…');
-        const lecture = tmdbBrowse('explorer', { ...f, sort: f.sort === 'pertinence' ? 'popularity.desc' : f.sort }, DISCOVER_COUNT);
-        lecture.catch(() => explorerListes.delete(cle)); // une erreur se relit au passage suivant
-        explorerListes.set(cle, lecture);
-      }
-      items = await explorerListes.get(cle);
-    }
-    if (perimee()) return;
-    renderTmdbGrid(items);
-  } catch (e) {
-    if (perimee()) return;
-    grid.innerHTML = grilleErreur(e);
-    countEl.textContent = '0';
-  }
-}
-
 function renderTmdbGrid(items) {
   const grid = document.getElementById('grid');
   if (posterObserver) posterObserver.disconnect();
@@ -1028,8 +1096,7 @@ function renderTmdbGrid(items) {
   // Liste brute mémorisée : « masquer ma collec » re-rend sans refetch
   state.lastTmdbItems = items || [];
   let shown = state.lastTmdbItems;
-  const masquer = state.view === 'explorer' ? state.explorerFilters.hideCollection : state.discoverFilters.hideCollection;
-  if (masquer) {
+  if (state.view === 'discover' && filtresDecouvrir().hideCollection) {
     const inCollec = new Set(state.films.map(f => f.id));
     shown = shown.filter(it => !inCollec.has((it.media_type || 'movie') + '-' + it.id));
   }
@@ -1136,6 +1203,7 @@ const personStatut = it => state.films.find(f => f.id === it.media_type + '-' + 
 // tab : onglet à rouvrir (retour par l'historique)
 async function openPerson(name, role, ctxFilmId, tab) {
   const seq = ++personSeq;
+  basculerRecherche(false); // avant de noter la position
   const entree = state.view !== 'person'; // pas un simple changement d'onglet
   if (state.view !== 'person') {
     personReturn = {
@@ -1149,15 +1217,10 @@ async function openPerson(name, role, ctxFilmId, tab) {
   showPage('collection');
   majHabillage(); // pas de bandeau de page sur une filmographie
   state.person = { nom: name, role, ctx: ctxFilmId || null, tab: tab || (role === 'real' ? 'real' : 'jeu'), data: null, real: [], jeu: [] };
-  document.getElementById('collection-controls').style.display = 'none';
-  document.getElementById('filter-panel').classList.remove('open');
-  document.getElementById('discover-header').style.display = 'none';
-  document.getElementById('explorer-header').style.display = 'none';
-  document.getElementById('reco-header').style.display = 'none';
+  majZones();
   document.getElementById('load-more-wrap').style.display = 'none';
   document.getElementById('discover-more-wrap').style.display = 'none';
   document.getElementById('empty').style.display = 'none';
-  document.getElementById('person-header').style.display = '';
   // Clavier : la sélection va au bouton « ← retour » (la fiche d'où l'on vient a disparu)
   if (entree) document.getElementById('person-back').focus({ preventScroll: true });
   document.getElementById('person-id').innerHTML = `
@@ -1204,7 +1267,7 @@ function renderPersonHeader() {
   const onglets = [['real', 'réalisation'], ['jeu', 'interprétation']].filter(([k]) => P[k].length);
   const tabsEl = document.getElementById('person-tabs');
   tabsEl.innerHTML = onglets.map(([k, lib]) =>
-    `<button class="explorer-cat${k === P.tab ? ' active' : ''}" data-tab="${k}" aria-pressed="${k === P.tab}">${lib} · ${P[k].length}</button>`).join('');
+    `<button class="pastille${k === P.tab ? ' active' : ''}" data-tab="${k}" aria-pressed="${k === P.tab}">${lib} · ${P[k].length}</button>`).join('');
   tabsEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     P.tab = b.dataset.tab;
     renderPersonHeader();
@@ -1244,11 +1307,10 @@ function closePerson() {
   personReturn = null;
   personSeq++;
   state.person = null;
-  document.getElementById('person-header').style.display = 'none';
   if (r.view === 'a_voir' || r.view === 'vu') {
     state.view = r.view;
     majMenu();
-    document.getElementById('collection-controls').style.display = '';
+    majZones();
     applyFilters({ preservePage: true });
     majHabillage(); // le bandeau revient tout de suite
   } else {
@@ -2495,7 +2557,7 @@ async function addTmdbFilmToCollection(film, statut, userData) {
     refreshStats();
     // Découvrir : réafficher la liste en cours telle quelle (résultats de
     // recherche ou catégorie filtrée), le film ajouté y passe « dans ma collec »
-    if (state.view === 'discover' || state.view === 'explorer') {
+    if (state.view === 'discover') {
       renderTmdbGrid(state.lastTmdbItems || []);
     } else if (state.view === 'person') {
       renderPersonHeader();
@@ -2814,7 +2876,7 @@ function renderYearReview() {
   if (!annees.includes(yearReviewYear)) yearReviewYear = annees[0];
   const Y = yearReviewYear;
   yearsEl.innerHTML = annees.map(y =>
-    `<button class="explorer-cat${y === Y ? ' active' : ''}" data-year="${y}" aria-pressed="${y === Y}">${y}</button>`).join('');
+    `<button class="pastille${y === Y ? ' active' : ''}" data-year="${y}" aria-pressed="${y === Y}">${y}</button>`).join('');
   yearsEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     yearReviewYear = b.dataset.year;
     renderYearReview();
@@ -3543,7 +3605,7 @@ function rendreActivable(el, action, nom) {
 //   dessous devient inerte (ni Tab, ni clic, ni lecteur d'écran, Safari
 //   compris) ; la fenêtre du dessus est la dernière ouverte dans la page.
 //   Le mode édition et le re-match rendent la sélection à leur bouton d'origine.
-const BASCULES = '.tab, .explorer-cat, .rating-chip, .discover-hide-toggle, .radio-btn';
+const BASCULES = '.tab:not(#chercher), .pastille, .rating-chip, .discover-hide-toggle, .radio-btn';
 const fenetreOrigine = new Map(); // id de fenêtre -> élément qui avait la sélection
 // Rend inerte ce qui est sous la fenêtre du dessus. Appelée aussi tout de
 // suite à la fermeture d'une fenêtre (closeModal, closeLegal) : l'observateur
@@ -3658,22 +3720,9 @@ function goToVusWithFilters(partial) {
 
   // Basculer sur la collection + onglet vus
   showPage('collection');
-  document.getElementById('collection-controls').style.display = '';
-  document.getElementById('discover-header').style.display = 'none';
-  document.getElementById('explorer-header').style.display = 'none';
-  document.getElementById('reco-header').style.display = 'none';
-  document.getElementById('person-header').style.display = 'none';
-
-  // Refléter l'état dans l'UI des filtres + ouvrir le panneau pour montrer ce qui est appliqué
-  document.getElementById('search').value = state.filters.search || '';
-  document.getElementById('sort').value = state.sort;
-  FILTRES_LISTES.forEach(([id, k]) => { const el = document.getElementById(id); if (el) el.value = state.filters[k] || ''; });
-  document.querySelectorAll('#rating-chips .rating-chip').forEach(c =>
-    c.classList.toggle('active', state.filters.ratings.has(parseInt(c.dataset.rating, 10))));
-  document.getElementById('filter-panel').classList.add('open');
-  document.getElementById('filter-toggle').setAttribute('aria-expanded', 'true');
-  document.getElementById('filter-toggle-label').textContent = '− filtres';
-
+  majZones();
+  montrerFiltres();
+  ouvrirPanneau(!telephone()); // ce qui est appliqué ; sur téléphone, le rappel le dit
   applyFilters();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   navLater('open'); // précédent : retour aux stats
@@ -3756,7 +3805,7 @@ const REPO = REPO_OVERRIDE || (function() {
   return null; // local file — admin disabled
 })();
 
-// User's TMDB v3 API key — used for explorer search and admin add/rematch/edit.
+// User's TMDB v3 API key — used for « tout » search and admin add/rematch/edit.
 // Safe to include here: TMDB v3 keys are designed for client-side use,
 // are read-only, and rate-limited per IP. To rotate, just replace the value below.
 const TMDB_KEY = '0d4800441b51145563ae046ef3b943ac';
@@ -3999,13 +4048,14 @@ async function tmdbDetails(id, type, offres) { // offres : « où le voir » aus
 // prochainement = sorties futures, tendances = populaires tous horizons).
 // count : nombre de films voulus (40, puis 80, 120… avec « charger plus »)
 async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress) {
-  filters = filters || {};
+  filters = { ...filters };
+  if (filters.sort === 'pertinence') filters.sort = 'popularity.desc'; // l'ordre d'une recherche : sans texte, les plus populaires
   if (category === 'lyon') return parcourirLyon(filters, count, onProgress);
   const hasFilters = !!(filters.genre || filters.country || filters.decade
     || (filters.sort && filters.sort !== 'popularity.desc'));
   const params = `api_key=${encodeURIComponent(admin.tmdbKey)}&language=fr-FR&region=FR`;
   let baseUrl;
-  if (hasFilters || category === 'explorer') {
+  if (hasFilters || category === 'tout') {
     const sort = filters.sort || 'popularity.desc';
     let extra = '&sort_by=' + encodeURIComponent(sort) + '&include_adult=false';
     if (filters.genre) extra += '&with_genres=' + encodeURIComponent(filters.genre);
@@ -5462,14 +5512,21 @@ function wireEvents() {
     t.addEventListener('click', () => {
       // Le menu suit l'écran : une page s'ouvre en haut, pas au milieu de celle
       // qu'on quitte, et depuis les stats on revient à la collection
+      basculerRecherche(false); // la position à retrouver est notée avant de remonter
       if (document.body.classList.contains('vue-stats')) showPage('collection');
       window.scrollTo({ top: 0, behavior: 'instant' });
+      // « tout » resté vide : la catégorie d'avant, plutôt qu'une page sans films
+      if (t.dataset.view === 'discover' && toutVide()) {
+        document.getElementById('discover-search').value = '';
+        state.discoverCategory = state.discoverAvantTout;
+      }
       setView(t.dataset.view);
       navLater('tab');
-      // Explorer : prêt à taper
-      if (t.dataset.view === 'explorer') document.getElementById('explorer-search').focus({ preventScroll: true });
     });
   });
+  document.getElementById('chercher').addEventListener('click', toucherLoupe);
+  // « Rechercher » du clavier de téléphone : il se range, les films se voient
+  document.querySelectorAll('.search-input').forEach(c => c.addEventListener('keydown', e => { if (e.key === 'Enter' && telephone()) c.blur(); }));
 
   // Noms cliquables (fiche, tops des stats) : filmographie dans le site.
   // Clic du milieu ou avec Ctrl/Cmd : le lien TMDB s'ouvre comme avant.
@@ -5482,61 +5539,39 @@ function wireEvents() {
   });
   document.getElementById('person-back').addEventListener('click', closePerson);
 
-  // Discover category pills
-  document.querySelectorAll('#discover-categories .explorer-cat').forEach(pill => {
+  // Catégories de Découvrir. « tout » ouvre aussi la recherche : la page est vide sans elle
+  document.querySelectorAll('#discover-categories .pastille').forEach(pill => {
     pill.addEventListener('click', () => {
-      const discInput = document.getElementById('discover-search');
-      if (discInput) discInput.value = '';
-      fetchAndRenderDiscover(pill.dataset.cat);
+      changerCategorie(pill.dataset.cat);
+      if (pill.dataset.cat === 'tout') ouvrirRecherche();
     });
   });
 
-  // Discover search input
-  document.getElementById('discover-search').addEventListener('input', (e) => {
+  // Recherche, filtres et tri de Découvrir : ils se combinent
+  const relireDecouvrir = () => {
+    afficherDecouvrir();
+    revenirAuxResultats();
+    navReplace(); // l'étape d'historique garde ces réglages
+  };
+  document.getElementById('discover-search').addEventListener('input', () => {
     clearTimeout(state.discoverSearchTimer);
-    state.discoverSearchTimer = setTimeout(() => handleDiscoverSearch(e.target.value.trim()), 300);
+    state.discoverSearchTimer = setTimeout(() => { if (state.view === 'discover') relireDecouvrir(); }, 300);
   });
-  // Explorer : tout TMDB
-  document.getElementById('explorer-search').addEventListener('input', () => {
-    clearTimeout(state.explorerSearchTimer);
-    state.explorerSearchTimer = setTimeout(afficherExplorer, 300);
-  });
-  // Filtres d'Explorer : ils s'appliquent à la recherche tapée (gardée), ou,
-  // sans recherche, parcourent tout le catalogue
-  [['explorer-genre', 'genre'], ['explorer-country', 'country'], ['explorer-decade', 'decade'], ['explorer-sort', 'sort']].forEach(([id, k]) => {
-    document.getElementById(id).addEventListener('change', e => {
-      state.explorerFilters[k] = e.target.value;
-      afficherExplorer();
-    });
-  });
-  document.getElementById('explorer-hide-collection').addEventListener('click', () => {
-    state.explorerFilters.hideCollection = !state.explorerFilters.hideCollection;
-    majEnteteExplorer();
-    if (state.lastTmdbItems && state.lastTmdbItems.length) renderTmdbGrid(state.lastTmdbItems);
-  });
-
-  // Filtres et tri de Découvrir : la catégorie est relue avec eux, la case de
-  // recherche vidée
-  ['discover-genre', 'discover-country', 'discover-decade', 'discover-sort'].forEach(id => {
-    document.getElementById(id).addEventListener('change', () => {
-      state.discoverFilters.genre = document.getElementById('discover-genre').value;
-      state.discoverFilters.country = document.getElementById('discover-country').value;
-      state.discoverFilters.decade = document.getElementById('discover-decade').value;
-      const tri = document.getElementById('discover-sort').value;
-      if (state.discoverCategory in state.discoverSortsPropres) state.discoverSortsPropres[state.discoverCategory] = tri;
-      else state.discoverFilters.sort = tri;
-      const discInput = document.getElementById('discover-search');
-      if (discInput) discInput.value = '';
-      fetchAndRenderDiscover(state.discoverCategory);
+  ['genre', 'country', 'decade', 'sort'].forEach(k => {
+    document.getElementById('discover-' + k).addEventListener('change', e => {
+      if (k === 'sort' && state.discoverCategory in state.discoverSortsPropres) state.discoverSortsPropres[state.discoverCategory] = e.target.value;
+      else filtresDecouvrir()[k] = e.target.value;
+      relireDecouvrir();
     });
   });
 
   // Masquer les films déjà en collection — filtre côté client au rendu,
   // marche donc aussi sur une recherche
   document.getElementById('discover-hide-collection').addEventListener('click', () => {
-    state.discoverFilters.hideCollection = !state.discoverFilters.hideCollection;
-    document.getElementById('discover-hide-collection').classList.toggle('active', state.discoverFilters.hideCollection);
-    if (state.lastTmdbItems) renderTmdbGrid(state.lastTmdbItems);
+    filtresDecouvrir().hideCollection = !filtresDecouvrir().hideCollection;
+    majEnteteDiscover();
+    if (!toutVide()) renderTmdbGrid(state.lastTmdbItems || []);
+    navReplace();
   });
 
   // Reco refresh button
@@ -5545,33 +5580,30 @@ function wireEvents() {
     fetchAndRenderReco(true);
   });
 
-  // Search (local collection)
+  // Recherche, filtres et tri de la collection
+  const filtrer = () => {
+    revenirAuxResultats();
+    applyFilters();
+    navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
+  };
   let searchTimer;
   document.getElementById('search').addEventListener('input', (e) => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       state.filters.search = e.target.value;
-      applyFilters();
-      navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
+      filtrer();
     }, 180);
   });
 
   // Filter toggle
-  document.getElementById('filter-toggle').addEventListener('click', () => {
-    const open = document.getElementById('filter-panel').classList.toggle('open');
-    const btn = document.getElementById('filter-toggle');
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    document.getElementById('filter-toggle-label').textContent = open ? '− filtres' : '+ filtres';
-  });
+  document.getElementById('filter-toggle').addEventListener('click', () => ouvrirPanneau(!panneauOuvert()));
 
   document.getElementById('filter-mois').insertAdjacentHTML('beforeend', optionsMois());
   // Listes déroulantes des filtres (FILTRES_LISTES)
-  const filterIds = Object.fromEntries(FILTRES_LISTES);
-  Object.entries(filterIds).forEach(([id, key]) => {
+  FILTRES_LISTES.forEach(([id, key]) => {
     document.getElementById(id).addEventListener('change', (e) => {
       state.filters[key] = e.target.value;
-      applyFilters();
-      navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
+      filtrer();
     });
   });
 
@@ -5586,28 +5618,22 @@ function wireEvents() {
         state.filters.ratings.add(r);
         chip.classList.add('active');
       }
-      applyFilters();
-      navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
+      filtrer();
     });
   });
 
   // Sort
   document.getElementById('sort').addEventListener('change', (e) => {
     state.sort = e.target.value;
-    applyFilters();
-    navReplace(); // l'étape d'historique garde ce filtre (précédent puis suivant)
+    filtrer();
   });
 
   // « reset » : filtres vides et tri d'origine, sans quitter l'onglet
   document.getElementById('filter-reset').addEventListener('click', () => {
     state.filters = filtresVides(state.view);
     state.sort = TAB_SORT_DEFAULTS[state.view];
-    document.getElementById('search').value = '';
-    Object.keys(filterIds).forEach(id => { document.getElementById(id).value = ''; });
-    document.querySelectorAll('#rating-chips .rating-chip').forEach(c => c.classList.remove('active'));
-    document.getElementById('sort').value = state.sort;
-    applyFilters();
-    navReplace();
+    montrerFiltres();
+    filtrer();
   });
 
   document.getElementById('discover-more').addEventListener('click', loadMoreDiscover);
@@ -5636,6 +5662,11 @@ function wireEvents() {
     if (document.getElementById('legal-backdrop').classList.contains('open')) { closeLegal(); return; }
     if (document.getElementById('rematch-backdrop').classList.contains('open')) { closeRematchModal(); return; }
     if (document.getElementById('admin-setup-backdrop').classList.contains('open')) { closeAdminSetup(); return; }
+    if (rechercheOuverte() && !document.getElementById('modal-backdrop').classList.contains('open')) {
+      fermerRecherche();
+      document.getElementById('chercher').focus({ preventScroll: true });
+      return;
+    }
     closeModal();
   });
   // Tab et Maj+Tab bouclent dans la fiche tant qu'elle est la fenêtre du dessus
@@ -5709,6 +5740,7 @@ function wireEvents() {
 }
 
 function showPage(name) {
+  basculerRecherche(false);
   document.getElementById('collection-page').style.display = name === 'collection' ? '' : 'none';
   // Page stats : le haut de page prend son style (« signal », style.css)
   document.body.classList.toggle('vue-stats', name === 'stats');
@@ -5734,9 +5766,10 @@ function showPage(name) {
 // BOUTON PRÉCÉDENT (navigateur, téléphone)
 // ============================================================
 // Chaque fiche, filmographie, page stats, fenêtre (mode édition, re-match,
-// mentions légales) ou onglet du menu ouvert ajoute
+// mentions légales), onglet du menu ou recherche ouverts ajoutent
 // une étape à l'historique du navigateur : « précédent » referme le dernier ouvert et
-// rend l'écran d'avant, à la même position.
+// rend l'écran d'avant, à la même position. « tout » compte comme un écran à
+// lui (c'était une page), les autres catégories de Découvrir non.
 // Fermer autrement (croix, Échap, « ← retour », enregistrement) recule
 // l'historique jusqu'à l'étape qui montre le même écran, pour qu'il suive.
 // Chaque étape décrit son écran dans history.state.
@@ -5745,15 +5778,14 @@ let navIntent = null;     // 'open' (nouvel écran), 'tab' (onglet) ou 'close' (
 let navScheduled = false;
 let navPendingGo = false; // recul demandé par le site, en attente du navigateur
 let navY = 0;             // position dans la page avant le dernier changement
-let navAvantFiltres = null; // filtres de la collection avant le dernier changement
+let navAvant = null;      // réglages de la collection et de Découvrir avant le dernier changement
 const navStack = [];      // écran de chaque étape connue, par numéro
 
 // Filtres, tri et panneau des filtres de la collection : « précédent » les
 // rend tels qu'ils étaient (une stat cliquée filtre les vus, par exemple)
 function navFiltres() {
   const f = state.filters;
-  return { ...f, ratings: [...f.ratings], sort: state.sort,
-    panneau: document.getElementById('filter-panel').classList.contains('open') };
+  return { ...f, ratings: [...f.ratings], sort: state.sort, panneau: panneauOuvert() };
 }
 const navCle = x => JSON.stringify(x && [x.status, x.search, ...FILTRES_LISTES.map(([, k]) => x[k] || ''),
   [...x.ratings].sort(), x.sort, x.panneau]);
@@ -5761,34 +5793,43 @@ function navRendFiltres(x) {
   const { sort, panneau, ratings, ...f } = x;
   state.filters = { ...filtresVides(f.status), ...f, ratings: new Set(ratings) }; // étape d'avant un nouveau filtre : il vaut « tous »
   state.sort = sort;
-  document.getElementById('search').value = f.search || '';
-  document.getElementById('sort').value = sort;
-  FILTRES_LISTES.forEach(([id, k]) => { document.getElementById(id).value = state.filters[k] || ''; });
-  document.querySelectorAll('#rating-chips .rating-chip').forEach(c =>
-    c.classList.toggle('active', state.filters.ratings.has(parseInt(c.dataset.rating, 10))));
-  document.getElementById('filter-panel').classList.toggle('open', !!panneau);
-  document.getElementById('filter-toggle').setAttribute('aria-expanded', panneau ? 'true' : 'false');
-  document.getElementById('filter-toggle-label').textContent = panneau ? '− filtres' : '+ filtres';
+  montrerFiltres();
+  ouvrirPanneau(!!panneau);
   applyFilters();
 }
+// Découvrir : la catégorie, le texte tapé, les filtres et les tris
+const navDecouvrir = () => ({ categorie: state.discoverCategory, recherche: document.getElementById('discover-search').value,
+  filtres: { ...state.discoverFilters }, tout: { ...state.toutFilters }, tris: { ...state.discoverSortsPropres } });
+function navRendDecouvrir(x) {
+  state.discoverCategory = x.categorie;
+  document.getElementById('discover-search').value = x.recherche;
+  state.discoverFilters = { ...x.filtres };
+  state.toutFilters = { ...x.tout };
+  state.discoverSortsPropres = { ...x.tris };
+}
+const navReglages = () => ({ filtres: navFiltres(), decouvrir: navDecouvrir() });
 
 function navCurrent() {
   const open = id => document.getElementById(id).classList.contains('open');
   const P = state.view === 'person' ? state.person : null;
+  // onglet de la collection (sous une filmographie : celui où « ← retour » ramène)
+  const view = P ? (personReturn?.view || 'a_voir') : state.view;
   return {
     films: 1,
     page: document.getElementById('stats-page').classList.contains('active') ? 'stats' : 'collection',
-    // onglet de la collection (sous une filmographie : celui où « ← retour » ramène)
-    view: P ? (personReturn?.view || 'a_voir') : state.view,
+    view,
+    tout: view === 'discover' && state.discoverCategory === 'tout',
+    recherche: rechercheOuverte(),
     person: P ? { nom: P.nom, role: P.role || 'jeu', ctx: P.ctx || null, tab: P.tab } : null,
     fiche: open('modal-backdrop') ? openModalCtx.id : null,
     dialog: open('annee-backdrop') ? 'annee' : open('legal-backdrop') ? 'legal' : open('rematch-backdrop') ? 'rematch'
       : open('admin-setup-backdrop') ? 'admin' : null,
-    filtres: navFiltres(), // gardés mais ne font pas une étape à eux seuls
+    ...navReglages(), // gardés mais ne font pas une étape à eux seuls
   };
 }
 const navSamePerson = (a, b) => (!a && !b) || (!!a && !!b && a.nom === b.nom && a.role === b.role);
 const navSame = (a, b) => !!a && !!b && a.page === b.page && a.view === b.view
+  && !a.tout === !b.tout && !a.recherche === !b.recherche
   && a.fiche === b.fiche && a.dialog === b.dialog && navSamePerson(a.person, b.person);
 
 function navSet(s, push) {
@@ -5816,20 +5857,30 @@ function navFlush() {
   const cur = navCurrent();
   const st = history.state && history.state.films ? history.state : null;
   if (!st) { navSet({ ...cur, n: 0, y: navY }, false); return; }
-  if (navSame(cur, st)) return;
+  if (navSame(cur, st)) { navReplace(); return; }
   const recule = n => {
     navPendingGo = true;
     history.go(n - st.n);
     // Filet : si le navigateur ne répond pas, ne pas bloquer l'historique
     setTimeout(() => { if (navPendingGo) { navPendingGo = false; if (navIntent) navFlush(); } }, 1500);
   };
-  // Onglet : revenir à celui de l'étape d'avant recule d'une étape
+  // Recherche quittée pour un autre écran : ce n'est pas un écran à retrouver,
+  // le nouveau prend la place de son étape
+  const quitte = st.recherche && (!cur.recherche || !cur.tout !== !st.tout) && !cur.fiche && !cur.dialog && !st.fiche;
+  const dessous = quitte && navSame(navStack[st.n - 1], { ...st, recherche: false });
+  const base = dessous ? st.n - 1 : st.n; // l'étape de l'écran quitté
+  // L'onglet déjà affiché, touché recherche ouverte : c'est la refermer
+  if (dessous && navSame(navStack[base], cur)) { recule(base); return; }
+  // Onglet : revenir à celui de l'étape d'avant recule jusqu'à elle
   // (à voir, vus, à voir : pas d'aller-retour empilés)
-  if (intent === 'tab' && navSame(navStack[st.n - 1], cur)) { recule(st.n - 1); return; }
+  if (intent === 'tab' && navSame(navStack[base - 1], cur)) { recule(base - 1); return; }
   if (intent !== 'close') {
-    // position et filtres de l'écran qu'on quitte
-    navSet({ ...st, y: navY, filtres: navAvantFiltres || st.filtres }, false);
-    navSet({ ...cur, n: st.n + 1 }, true);
+    const quittee = { ...navStack[base], y: navY, ...(navAvant || {}) }; // position et réglages de l'écran qu'on quitte
+    if (dessous) navStack[base] = quittee; // popstate la lit ici : history.state n'est plus à portée
+    // De même pour « tout » resté vide, ou quitté pour la catégorie d'avant
+    const place = dessous || (quitte && ((st.tout && toutVide(quittee.decouvrir)) || navSame(navStack[st.n - 1], { ...cur, recherche: false })));
+    if (!place) navSet({ ...quittee, recherche: st.recherche && !quitte }, false);
+    navSet({ ...cur, n: place ? st.n : st.n + 1 }, !place);
     return;
   }
   for (let n = st.n - 1; n >= 0 && navStack[n]; n--) {
@@ -5838,16 +5889,29 @@ function navFlush() {
   navSet({ ...cur, n: st.n, y: st.y }, false);
 }
 
-// Même écran, détail changé (onglet de la filmographie)
+// Même écran, détail changé (onglet de la filmographie, filtres)
 function navReplace() {
   const st = history.state;
   if (navApplying || navPendingGo || !st || !st.films) return;
   navSet({ ...navCurrent(), n: st.n, y: st.y }, false);
 }
 
+// Étape gardée par une version d'avant le 2026-12-27 : Explorer était une page
+function navLire(t) {
+  if (t.view !== 'explorer') return t;
+  return { ...t, view: 'discover', tout: true, decouvrir: { ...navDecouvrir(), categorie: 'tout', recherche: '' } };
+}
+
 // « Précédent » (ou « suivant ») : remettre l'écran de l'étape atteinte
 function navApply(t) {
   const c = navCurrent();
+  // Même écran, recherche ouverte ou fermée : le texte et les filtres restent
+  // (majRappel les montre), la page ne bouge pas
+  if (navSame({ ...c, recherche: t.recherche }, t) && !c.recherche !== !t.recherche) {
+    basculerRecherche(!!t.recherche);
+    navSet({ ...navCurrent(), n: t.n, y: t.y }, false);
+    return;
+  }
   if (c.dialog === 'annee' && t.dialog !== 'annee') fermerAnnee();
   if (c.dialog === 'legal' && t.dialog !== 'legal') closeLegal();
   if (c.dialog === 'rematch' && t.dialog !== 'rematch') closeRematchModal();
@@ -5858,13 +5922,16 @@ function navApply(t) {
   if (autrePersonne && !t.person) closePerson();
   // Onglet ; sous une filmographie à rouvrir, il est remis avant elle
   // (c'est celui où « ← retour » ramènera)
-  const autreVue = !!t.view && t.view !== navCurrent().view;
+  const autreDecouvrir = t.view === 'discover' && !!t.decouvrir && JSON.stringify(t.decouvrir) !== JSON.stringify(navDecouvrir());
+  if (autreDecouvrir) navRendDecouvrir(t.decouvrir);
+  const autreVue = autreDecouvrir || (!!t.view && t.view !== navCurrent().view);
   if (autreVue && state.view !== 'person') setView(t.view);
   if (t.filtres && state.view !== 'person' && (t.view === 'a_voir' || t.view === 'vu')
     && navCle(t.filtres) !== navCle(navFiltres())) navRendFiltres(t.filtres);
   if (autrePersonne && t.person) openPerson(t.person.nom, t.person.role, t.person.ctx, t.person.tab);
   const page = document.getElementById('stats-page').classList.contains('active') ? 'stats' : 'collection';
   if (page !== t.page) showPage(t.page);
+  basculerRecherche(!!t.recherche);
   if ((page !== t.page || autrePersonne || autreVue) && t.y != null) setTimeout(() => window.scrollTo(0, t.y), 130);
   if (t.fiche && autreFiche) {
     const f = state.films.find(x => x.id === t.fiche);
@@ -5886,13 +5953,14 @@ function navApply(t) {
 // comme une fiche TMDB, sans ta note)
 let navEnAttente = null;
 window.addEventListener('popstate', (e) => {
-  const t = e.state;
-  if (!t || !t.films) return;
+  if (!e.state || !e.state.films) return;
+  const t = navLire(navStack[e.state.n] || e.state);
   navStack[t.n] = t;
   if (!state.films.length && !navPendingGo) { navEnAttente = t; return; }
   if (navPendingGo) { // recul demandé par le site : l'écran est déjà le bon
     navPendingGo = false;
     if (navIntent) navFlush();
+    else navReplace(); // avec les réglages du moment
     return;
   }
   navApplying = true;
@@ -5906,7 +5974,7 @@ function navInit() {
   navSet({ ...navCurrent(), n: st && st.films ? st.n : 0, y: 0 }, false);
   // Position et filtres notés aussi au clic ou à la touche, avant que l'écran ne change
   const noterY = () => { navY = window.scrollY; };
-  const noter = () => { noterY(); navAvantFiltres = navFiltres(); };
+  const noter = () => { noterY(); navAvant = navReglages(); };
   window.addEventListener('scroll', noterY, { passive: true });
   window.addEventListener('click', noter, true);
   window.addEventListener('keydown', noter, true);
@@ -5919,7 +5987,7 @@ function navInit() {
 // chargement d'une autre liste, dont l'ancienne prendrait la place).
 function repeindreVueCourante() {
   if (state.view === 'a_voir' || state.view === 'vu') { if (state.films.length) renderGrid(); }
-  else if (state.view === 'discover' || state.view === 'explorer') {
+  else if (state.view === 'discover') {
     if (state.lastTmdbItems && document.querySelector('#grid .card')) renderTmdbGrid(state.lastTmdbItems);
   }
   else if (state.view === 'reco' && state.recoDisplayed) renderTmdbGrid(state.recoDisplayed);
@@ -5940,6 +6008,7 @@ const BANDEAU_CATEGORIES = {
   now_playing: ['au ciné', 'en salles en France'],
   trending: ['tendances', 'cette semaine'],
   upcoming: ['bientôt', 'prochaines sorties'],
+  tout: ['tout', 'films, séries, réals'],
 };
 // « 5 de tes à voir passent à lyon », « 1 … passe », « aucun … »
 const phraseLyon = n => n === 0 ? 'aucun de tes à voir à lyon' : `${n} de tes à voir passe${n > 1 ? 'nt' : ''} à lyon`;
@@ -5971,19 +6040,20 @@ function donneesBandeau(vue, films, ctx) {
       anneau: anneau(`★ ${coeurs} coups de cœur ★ ${nb(heures)} heures`) };
   }
   if (vue === 'discover') {
-    const [mot, sous] = BANDEAU_CATEGORIES[ctx.categorie] || ['découvrir', ''];
+    const [mot, sous] = BANDEAU_CATEGORIES[ctx.categorie];
+    // « tout » garde la couleur et le motif de l'ancienne page Explorer
+    if (ctx.categorie === 'tout') {
+      return { ch: '04', couleur: 'var(--orange)', teinte: 300, graine: 31,
+        gros: ctx.recherche ? '« ' + ctx.recherche + ' »' : mot, mot: true, sous: 'découvrir · ' + sous,
+        n: ctx.recherche ? String(ctx.cartes) : '?', l: ctx.recherche ? 'résultats' : 'cherche',
+        anneau: anneau('★ films ★ séries ★ réals ★ tout tmdb') };
+    }
     return { ch: '04', couleur: 'var(--warm)', teinte: 220, graine: 23, gros: mot, mot: true,
       sous: 'découvrir · ' + (ctx.categorie === 'lyon' ? ctx.salles + ' ' : '') + sous,
       n: String(ctx.cartes), l: 'films', anneau: anneau(`★ ${ctx.cartes} films ★ ${ctx.tri}`) };
   }
-  if (vue === 'explorer') {
-    return { ch: '05', couleur: 'var(--orange)', teinte: 300, graine: 31,
-      gros: ctx.recherche ? '« ' + ctx.recherche + ' »' : 'explorer', mot: true, sous: 'explorer · tout tmdb',
-      n: ctx.recherche ? String(ctx.cartes) : '?', l: ctx.recherche ? 'résultats' : 'cherche',
-      anneau: anneau('★ films ★ séries ★ réals ★ tout tmdb') };
-  }
   if (vue === 'reco') {
-    return { ch: '06', couleur: '#a98be0', teinte: 80, graine: 47, gros: String(ctx.cartes), mot: false,
+    return { ch: '05', couleur: '#a98be0', teinte: 80, graine: 47, gros: String(ctx.cartes), mot: false,
       sous: 'pour toi · ' + MOIS_FR[mois] + ' ' + an, n: String(ctx.baseReco), l: 'films aimés',
       anneau: anneau(`★ basé sur ${ctx.baseReco} films aimés ★ renouvelé chaque mois`) };
   }
@@ -6021,7 +6091,7 @@ function majHabillage() {
     categorie: state.discoverCategory,
     salles: lyon && Array.isArray(lyon.salles) ? lyon.salles.length : 10,
     tri: (document.getElementById('discover-sort').selectedOptions[0] || {}).textContent || '',
-    recherche: document.getElementById('explorer-search').value.trim(),
+    recherche: rechercheDecouvrir(),
     cartes: grid.querySelectorAll('.card').length,
     baseReco: vue === 'reco' ? pickRecoSources().sources.length : 0,
     maintenant: new Date(), aLyon,
@@ -6035,12 +6105,12 @@ function majHabillage() {
   if (c && state.films.length) {
     b.style.setProperty('--bandeau-couleur', c.couleur);
     b.style.setProperty('--bandeau-teinte', c.teinte + 'deg');
-    // Autre graine, autre motif du liquide (redessiné une fois par page)
-    const turb = b.querySelector('feTurbulence');
-    if (turb.getAttribute('seed') !== String(c.graine)) turb.setAttribute('seed', c.graine);
-    if (document.getElementById('bandeau-coords').textContent !== 'ch. ' + c.ch) {
+    if (b.dataset.motif !== String(c.graine)) {
+      // Autre page, ou « tout » : autre motif du liquide (redessiné cette fois
+      // seulement), et un instant de neige (un élément neuf rejoue son animation)
+      b.dataset.motif = c.graine;
+      b.querySelector('feTurbulence').setAttribute('seed', c.graine);
       ecrire('bandeau-coords', 'ch. ' + c.ch);
-      // Autre chaîne : un instant de neige (un élément neuf rejoue son animation)
       const neige = b.querySelector('.bandeau-neige');
       neige.replaceWith(neige.cloneNode());
     }
@@ -6059,6 +6129,7 @@ function majHabillage() {
   const decompte = vue === 'vu' && state.sort === TAB_SORT_DEFAULTS.vu;
   grid.classList.toggle('numeros-decompte', decompte);
   grid.style.counterReset = decompte ? 'fiche ' + (state.filtered.length + 1) : '';
+  majRappel(); // la liste a changé : ses filtres peut-être aussi
 }
 
 // La grille change à chaque vue, catégorie, recherche, page ou filtre :
@@ -6066,7 +6137,7 @@ function majHabillage() {
 // ceux du bandeau : pas de boucle)
 function brancherHabillage() {
   new MutationObserver(majHabillage).observe(document.getElementById('grid'), { childList: true });
-  document.getElementById('explorer-search').addEventListener('input', majHabillage);
+  document.getElementById('discover-search').addEventListener('input', majHabillage); // « tout » écrit ce qu'on tape
   // Un bloc sorti de l'écran ne bouge plus (.hors-ecran, style.css) et
   // repart juste avant d'y revenir : les stats défilaient par à-coups sur
   // téléphone, avec 26 animations sans fin, vues ou non

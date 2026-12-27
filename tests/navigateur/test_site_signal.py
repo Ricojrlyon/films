@@ -95,7 +95,7 @@ class SiteSignal(Banc):
         # toutes les pages, stats comprises
         self.ouvrir()
         places = []
-        for v in ('a_voir', 'vu', 'explorer', 'stats'):
+        for v in ('a_voir', 'vu', 'discover', 'stats'):
             self.page.click('.tab[data-page="stats"]' if v == 'stats' else '.tab[data-view="%s"]' % v)
             self.page.wait_for_timeout(400)
             h = self.js(HAUT)
@@ -131,7 +131,7 @@ class SiteSignal(Banc):
         self.ouvrir()
         for largeur in (780, 1024):
             self.page.set_viewport_size({'width': largeur, 'height': 900})
-            for v in ('a_voir', 'vu', 'explorer'):
+            for v in ('a_voir', 'vu', 'discover'):
                 self.page.click('.tab[data-view="%s"]' % v)
                 self.page.wait_for_timeout(300)
                 h = self.js(HAUT)
@@ -160,12 +160,22 @@ class SiteSignal(Banc):
         self.ouvrir()
         self.js('window.__neige = document.querySelector("#bandeau-page .bandeau-neige"), 0')
         meme = 'window.__neige === document.querySelector("#bandeau-page .bandeau-neige")'
+        self.chercher()
         self.page.fill('#search', 'a')
         self.page.wait_for_timeout(400)
         self.assertTrue(self.js(meme))
         self.page.click('.tab[data-view="vu"]')
         self.attendre(lambda: not self.js(meme))
         self.assertFalse(self.js(meme))
+        # « tout » a son motif à lui : il zappe aussi, dans Découvrir
+        self.decouvrir()
+        self.page.wait_for_timeout(300)
+        self.js('window.__neige = document.querySelector("#bandeau-page .bandeau-neige"), 0')
+        self.page.click('.pastille[data-cat="trending"]')
+        self.page.wait_for_timeout(400)
+        self.assertTrue(self.js(meme))
+        self.page.click('.pastille[data-cat="tout"]')
+        self.assertTrue(self.attendre(lambda: not self.js(meme), 3))
         self.page.wait_for_timeout(900)
         self.assertEqual(self.js('getComputedStyle(document.querySelector("#bandeau-page .bandeau-neige")).opacity'), '0')
 
@@ -186,7 +196,7 @@ class SiteSignal(Banc):
         self.assertEqual(b['couleur'], 'var(--hot)')
 
         self.decouvrir()
-        self.page.click('.explorer-cat[data-cat="trending"]')
+        self.page.click('.pastille[data-cat="trending"]')
         self.attendre(lambda: self.js('document.querySelectorAll("#grid .card").length') > 0)
         self.page.wait_for_timeout(300)
         b = self.bandeau()
@@ -194,9 +204,11 @@ class SiteSignal(Banc):
         self.assertEqual(b['n'], str(self.js('document.querySelectorAll("#grid .card").length')))
         self.assertTrue(b['coords'].endswith('ch. 04'), b)
 
-        self.explorer()
-        self.assertEqual(self.bandeau()['gros'], 'explorer')
-        self.page.fill('#explorer-search', 'dune')
+        self.tout()
+        b = self.bandeau()
+        self.assertEqual((b['gros'], b['couleur']), ('tout', 'var(--orange)'))
+        self.assertTrue(b['coords'].endswith('ch. 04'), b)
+        self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: self.js('document.querySelectorAll("#grid .card").length') > 0)
         self.page.wait_for_timeout(300)
         b = self.bandeau()
@@ -279,21 +291,21 @@ class SiteSignal(Banc):
         self.page.click('.tab[data-view="reco"]')
         self.attendre(lambda: self.js('state.view === "reco"'))
         textes = self.js('[...document.querySelectorAll("#status-tabs .tab")].map(t => t.textContent.trim())')
-        self.assertEqual(textes, ['à voir', 'vus', 'découvrir', 'explorer', 'reco', 'stats'])
+        self.assertEqual(textes, ['à voir', 'vus', 'découvrir', 'reco', 'stats', 'chercher'])
         for actif in (True, False):
             if not actif:
                 self.page.click('.tab[data-view="vu"]')
                 self.attendre(lambda: self.js('state.view === "vu"'))
             self.assertIn(self.js('getComputedStyle(document.querySelector(".tab[data-view=reco]"), "::after").content'), ('none', 'normal'))
 
-    def test_texte_d_aide_d_explorer_en_police_simple(self):
+    def test_mode_d_emploi_de_tout_en_police_simple(self):
         # « tape au moins deux lettres… » était en Bungee évidé, difficile à lire
         self.ouvrir()
-        self.explorer()
-        self.attendre(lambda: self.js('!!document.querySelector("#grid .explorer-invite")'))
-        police = self.js('getComputedStyle(document.querySelector("#grid .explorer-invite")).fontFamily')
+        self.tout()
+        self.attendre(lambda: self.js('!!document.querySelector("#grid .mode-emploi")'))
+        police = self.js('getComputedStyle(document.querySelector("#grid .mode-emploi")).fontFamily')
         self.assertTrue(police.startswith('"JetBrains Mono"'), police)
-        self.assertEqual(self.js('getComputedStyle(document.querySelector("#grid .explorer-invite")).webkitTextStrokeWidth'), '0px')
+        self.assertEqual(self.js('getComputedStyle(document.querySelector("#grid .mode-emploi")).webkitTextStrokeWidth'), '0px')
 
     def test_petits_tickets_et_premiere_lettre_sur_une_ligne(self):
         self.ouvrir()

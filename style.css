@@ -1329,20 +1329,15 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
   box-shadow: inset 0 0 0 4px var(--warm);
 }
 
-/* Explorer */
-/* Les 4 catégories de Découvrir : une ligne sur ordinateur ; sur
-   téléphone, la dernière passe à la ligne au lieu de sortir de l'écran */
-.explorer-categories {
+/* Catégories de Découvrir : une ligne sur ordinateur ; sur téléphone, les
+   dernières passent à la ligne au lieu de sortir de l'écran */
+.categories {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
-.explorer-categories::-webkit-scrollbar { display: none; }
-.explorer-cat {
+/* Pastilles : catégories, années du bilan, onglets d'une filmographie */
+.pastille {
   flex: 0 0 auto;
   white-space: nowrap;
   background: var(--bg);
@@ -1353,27 +1348,26 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
   cursor: pointer;
   transition: all 0.15s;
 }
-.explorer-cat:hover { color: var(--ink); border-color: var(--ink-soft); }
+.pastille:hover { color: var(--ink); border-color: var(--ink-soft); }
 /* Petits téléphones : boutons plus serrés (au-dessus de 375 px, rien ne
    change) */
 @media (max-width: 374px) {
-  .explorer-cat { padding: 8px 11px; }
+  .pastille { padding: 8px 11px; }
 }
 @media (max-width: 340px) {
-  .explorer-categories { gap: 6px; }
-  .explorer-cat { padding: 8px; }
+  .categories { gap: 6px; }
+  .pastille { padding: 8px; }
 }
 
-/* View headers (discover, explorer, reco) */
+/* View headers (reco, filmographie) */
 .view-header {
   margin-bottom: 16px;
 }
-.discover-header {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+/* Recherche de Découvrir : la case et ses filtres, côte à côte si la place le permet */
+#discover-controls { flex-wrap: wrap; }
+#discover-controls .search-wrap { flex: 1 1 260px; }
 .discover-filters {
+  flex: 3 1 560px;
   display: flex;
   flex-wrap: wrap;
 }
@@ -1398,25 +1392,8 @@ button.stat-card-year { margin-top: 0; padding: 8px 16px 14px; border-top: 1px s
 .discover-hide-toggle.active {
   border-color: var(--warm);
 }
-.discover-search-wrap {
-  position: relative;
-  max-width: 100%;
-}
-.discover-search-wrap .search-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  pointer-events: none;
-}
-.discover-search-wrap .search-input {
-  width: 100%;
-  padding: 9px 14px 9px 36px;
-}
-/* Explorer, case vide : ce qu'on peut y chercher */
-.explorer-invite {
+/* « tout », case vide : ce qu'on peut y chercher */
+.mode-emploi {
   grid-column: 1 / -1;
   text-align: center;
 }
@@ -1940,8 +1917,8 @@ body.vue-stats { cursor: crosshair; }
 #stats-page .heatmap-cell.heatmap-top::after { content: '✦'; position: absolute; top: -12px; right: -8px; color: var(--warm); font-size: 16px; }
 
 /* Bilan de l'année */
-#stats-page .year-review-years .explorer-cat { border-radius: 999px; }
-#stats-page .year-review-years .explorer-cat.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 14px rgba(200, 255, 58, 0.55); }
+#stats-page .year-review-years .pastille { border-radius: 999px; }
+#stats-page .year-review-years .pastille.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 14px rgba(200, 255, 58, 0.55); }
 #stats-page .annee-ouvrir {
   position: relative; overflow: hidden; padding: 18px 20px; border-radius: 14px; color: #fff; font: 400 22px/1.1 'Bungee', sans-serif;
   background: linear-gradient(100deg, #7b2ff7, #ff3d6e 45%, #ff8a1f 75%, #c8ff3a); background-size: 200% 100%;
@@ -2101,7 +2078,7 @@ body::after {
 
 /* ---------- Quatre zones bien séparées, de haut en bas :
    1. bandeau de la page
-   2. recherche : barre pleine, sombre
+   2. recherche : barre pleine, sombre, que « chercher » épingle en haut de l'écran
    3. réglages (catégories, filtres) : panneau bordé de bleu, étiqueté
    4. films : étiquette verte « N résultats » accrochée sous le trait
    et la navigation dans le menu flottant */
@@ -2110,14 +2087,29 @@ body::after {
   background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 18px;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3);
 }
-/* ---------- Menu flottant : une icône par page (à voir, vus, découvrir,
-   explorer, reco, stats), toujours à portée de pouce ; sous les fiches ouvertes.
-   Fond de --profond légèrement transparent, sans flou (coûteux au défilement).
+/* « chercher » (menu) : la recherche et les filtres suivent le défilement */
+.recherche-ouverte .recherche {
+  position: sticky; top: 12px; z-index: 20;
+  background: var(--bg); box-shadow: 0 0 0 12px var(--bg), 0 20px 26px 6px rgba(0, 0, 0, 0.5);
+}
+/* Recherche fermée, ce qui est resté actif : un toucher l'enlève. Sur
+   ordinateur, la barre reste visible et le montre déjà */
+.rappel { display: none; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.rappel button {
+  max-width: 100%; min-height: 34px; padding: 7px 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--profond); border: 1px solid var(--cyan); border-radius: 999px; color: var(--cyan);
+  font: 700 11px 'JetBrains Mono', monospace; cursor: pointer;
+}
+/* ---------- Menu flottant : une icône par page (à voir, vus, découvrir, reco,
+   stats) et la loupe, toujours à portée de pouce ; sous les fiches ouvertes.
+   La pilule de verre de *nocturne et *musique : sombre, transparente, et floue
+   pour que les icônes restent lisibles sur les affiches (le préfixe : anciens iPhone).
    Un bouton a toute la hauteur du menu, plus que son fond : plus facile à toucher */
 .tabs {
   position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%);
   display: flex;
-  background: rgba(16, 23, 28, 0.8); border: 1px solid var(--rule-strong); border-radius: 999px;
+  background: rgba(16, 23, 28, 0.5); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  border: 1px solid var(--rule-strong); border-radius: 999px;
 }
 .tab {
   position: relative; display: grid; place-items: center; width: 58px; height: 46px; padding: 0;
@@ -2136,6 +2128,12 @@ body::after {
 }
 .tab:focus-visible .tab-nom { opacity: 1; }
 @media (hover: hover) { .tab:hover .tab-nom { opacity: 1; } }
+/* Sur la loupe : combien de filtres réduisent la liste */
+.tab-n {
+  position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--hot); color: #161f25; font: 700 11px/16px 'JetBrains Mono', monospace; transform: rotate(8deg);
+}
+.tab-n[hidden] { display: none; }
 /* Rien ne reste caché dessous : ni le pied de page, ni un message, ni
    l'élément choisi au clavier */
 html { scroll-padding-bottom: 76px; }
@@ -2152,24 +2150,23 @@ html { scroll-padding-bottom: 76px; }
   font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 16px; caret-color: var(--hot);
 }
 .search-input:focus { border-color: var(--warm); box-shadow: 0 0 0 3px rgba(200, 255, 58, 0.15), 0 0 18px rgba(200, 255, 58, 0.25); }
-.search-icon, .discover-search-wrap .search-icon { color: var(--warm); }
+.search-icon { color: var(--warm); }
 .filter-toggle { border-radius: 999px; border-color: var(--cyan); color: var(--cyan); font-weight: 700; line-height: 13px; }
 .filter-toggle:hover { background: var(--cyan); border-color: var(--cyan); color: #161f25; }
 .filter-toggle .badge { background: var(--hot); border-radius: 999px; }
 
 /* Zone 3 : réglages */
-.filter-panel, #discover-header, #explorer-header {
+.filter-panel, .categories {
   position: relative; margin: 30px 0 0; padding: 24px 16px 16px;
   background: rgba(36, 48, 56, 0.45); border: 1px solid rgba(54, 201, 255, 0.55); border-radius: 16px;
 }
-.filter-panel::before, #discover-header::before, #explorer-header::before {
+.filter-panel::before, .categories::before {
   position: absolute; top: -12px; left: 16px; padding: 4px 10px 5px; border-radius: 6px;
   background: var(--cyan); color: #10171c; box-shadow: 2px 3px 0 var(--profond);
   font: 700 10px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.14em;
 }
 .filter-panel::before { content: 'filtres'; }
-#discover-header::before { content: 'catégories et filtres'; }
-#explorer-header::before { content: 'recherche et filtres'; }
+.categories::before { content: 'catégories'; }
 .reco-header, .person-header { margin-top: 30px; }
 .person-header::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
@@ -2271,27 +2268,19 @@ html { scroll-padding-bottom: 76px; }
 }
 .load-more:hover { background: var(--warm); color: #161f25; border-color: var(--warm); }
 
-/* ---------- Découvrir et Explorer */
-.explorer-cat { border-radius: 999px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
-.explorer-cat.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 16px rgba(200, 255, 58, 0.5); }
-.explorer-cat[data-cat="lyon"]::before { content: '● '; color: var(--hot); }
-.explorer-cat[data-cat="lyon"].active::before { color: #c42a52; }
+/* ---------- Découvrir */
+.pastille { border-radius: 999px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; }
+.pastille.active { background: var(--warm); border-color: var(--warm); color: #161f25; box-shadow: 0 0 16px rgba(200, 255, 58, 0.5); }
+.pastille[data-cat="lyon"]::before { content: '● '; color: var(--hot); }
+.pastille[data-cat="lyon"].active::before { color: #c42a52; }
 .discover-filters { gap: 8px; }
 .discover-filters select, .discover-hide-toggle {
   padding: 8px 12px; background: var(--profond); border: 1px solid var(--rule-strong); border-radius: 999px; color: var(--ink);
 }
 .discover-filters select.active { border-color: var(--warm); color: var(--warm); }
 .discover-hide-toggle.active { background: var(--warm); color: #161f25; }
-/* Explorer : la recherche en grand, comme un terminal */
-#explorer-header .discover-search-wrap { order: -1; }
-#explorer-header .search-input {
-  height: 64px; padding-left: 56px; border: 2px solid var(--warm); border-radius: 14px;
-  font: 600 19px 'JetBrains Mono', monospace;
-  box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px var(--rule), 0 0 30px rgba(200, 255, 58, 0.2);
-}
-#explorer-header .search-icon { left: 20px; font-size: 24px; }
-/* Explorer, case vide : le mode d'emploi, en texte simple de terminal */
-.explorer-invite {
+/* « tout », case vide : le mode d'emploi, en texte simple de terminal */
+.mode-emploi {
   justify-self: center; max-width: 62ch; padding: 50px 16px;
   font: 14px/1.7 'JetBrains Mono', monospace; font-style: normal; color: var(--ink-soft);
 }
@@ -2495,8 +2484,17 @@ body.vue-stats .footer::before { display: none; }
   body::before, body::after { display: none; }
   .modal-title[data-t]::after, .person-name[data-t]::after { display: none; }
   .grid { gap: 14px 12px; }
-  .filter-bar { margin-top: 24px; padding: 10px; }
-  .filter-panel, #discover-header, #explorer-header { padding: 22px 12px 12px; }
+  /* La recherche et les filtres n'apparaissent qu'avec la loupe, sur toute la
+     largeur en haut de l'écran, par-dessus la page qui ne bouge pas */
+  body:not(.recherche-ouverte) .recherche { display: none; }
+  .recherche-ouverte .recherche {
+    position: fixed; top: 0; left: 0; right: 0; max-height: 80vh; overflow-y: auto; overscroll-behavior: contain;
+    padding: 10px 12px 14px; border-bottom: 1px solid var(--rule-strong); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  body:not(.recherche-ouverte) .rappel:not(:empty) { display: flex; }
+  .filter-bar { gap: 10px; margin: 0; padding: 10px; }
+  .search-input { font-size: 16px; } /* plus petit, l'iPhone agrandit la page quand on touche la case */
+  .filter-panel, .categories { padding: 22px 12px 12px; }
   .card .meta { padding: 34px 8px 7px; }
   .card-title { font-size: 12.5px; }
   .card-year, .card-director { font-size: 9px; }
@@ -2512,9 +2510,8 @@ body.vue-stats .footer::before { display: none; }
   .rating-cell.tmdb .rating-cell-value-medium { font-size: 30px; }
   .note-vs { font-size: 22px; }
   .person-photo { width: 84px; height: 126px; border-width: 5px; border-bottom-width: 18px; }
-  #explorer-header .search-input { height: 54px; font-size: 15px; padding-left: 46px; }
-  #explorer-header .search-icon { left: 16px; font-size: 20px; }
-  .explorer-invite { font-size: 20px; }
+  .mode-emploi { font-size: 20px; }
+  #chercher .tab-nom { left: auto; right: 0; transform: rotate(-2deg); } /* au bout du menu : sans sortir de l'écran */
   .footer::before { font-size: 60px; }
   .footer { padding-top: 90px; }
 }

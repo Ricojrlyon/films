@@ -112,8 +112,8 @@ class Fiche(banc.Banc):
     def test_M63_tmdb_coupe_une_phrase_claire(self):
         self.ouvrir()
         self.ctx.route('https://api.themoviedb.org/**', lambda route, req: route.abort())
-        self.page.click('.tab[data-view="explorer"]')
-        self.page.fill('#explorer-search', 'marie')
+        self.tout()
+        self.page.fill('#discover-search', 'marie')
         grille = lambda: self.js('document.getElementById("grid").innerText')
         self.assertTrue(self.attendre(lambda: 'tmdb' in grille()), grille())
         self.assertIn('vérifie ta connexion', grille())

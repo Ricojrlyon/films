@@ -73,6 +73,7 @@ class Affichage(Banc):
     # ---- filtres et messages
     def test_reset_garde_l_onglet(self):
         self.vus()
+        self.chercher()
         self.page.click('#filter-toggle')
         self.page.select_option('#filter-lieu', 'Cinéma')
         self.page.select_option('#sort', 'title_asc')
@@ -82,10 +83,13 @@ class Affichage(Banc):
         self.assertEqual(self.js('[state.view, state.filters.status, state.filters.lieu, state.sort]'), ['vu', 'vu', '', 'date_vue_desc'])
         self.assertEqual(self.page.input_value('#sort'), 'date_vue_desc')
         self.assertEqual(self.js('state.filtered.length'), self.js('state.films.filter(f => f.user?.statut === "vu").length'))
+        if self.largeur <= 760:
+            self.page.click('#chercher')  # recherche refermée : le menu remontre l'onglet
         self.assertEqual(self.js('document.querySelector("#status-tabs .tab.active").dataset.view'), 'vu')
 
     def test_reset_sur_a_voir(self):
         self.ouvrir()
+        self.chercher()
         self.page.fill('#search', 'zzzz')
         self.page.wait_for_timeout(400)
         self.page.click('#filter-toggle')

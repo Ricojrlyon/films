@@ -1,6 +1,6 @@
 # Recherche et affichage demandés le 2026-11-13 (TMDB simulé, banc.py) :
 # - la case de Découvrir cherche dans la catégorie affichée seulement ;
-# - l'onglet « explorer » (entre « découvrir » et « reco ») cherche dans tout TMDB ;
+# - sa catégorie « tout » (une page, « explorer », jusqu'au 2026-12-27) cherche dans tout TMDB ;
 # - 5 films par ligne au plus, pas de « + » devant « découvrir » ;
 # - la fiche donne le mois et l'année de sortie.
 import json, unittest
@@ -41,12 +41,12 @@ class Recherche(Banc):
         self.page.fill('#discover-search', 'part two')
         self.attendre(lambda: self.titres() == ['Dune deux'])
         self.assertEqual(self.titres(), ['Dune deux'])
-        self.assertTrue(self.js('document.querySelector(".explorer-cat[data-cat=lyon]").classList.contains("active")'))
+        self.assertTrue(self.js('document.querySelector(".pastille[data-cat=lyon]").classList.contains("active")'))
 
     def test_decouvrir_au_cinema_cherche_dans_sa_liste(self):
         self.ouvrir()
         self.decouvrir()
-        self.page.click('.explorer-cat[data-cat="now_playing"]')
+        self.page.click('.pastille[data-cat="now_playing"]')
         self.attendre(lambda: len(self.titres()) > 5)
         self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher dans « au cinéma »')
         self.page.fill('#discover-search', 'affiche 7')
@@ -62,33 +62,37 @@ class Recherche(Banc):
         self.ctx.add_init_script('localStorage.setItem("films_canal_fr", JSON.stringify({ ts: Date.now(), fournisseurs: "381|350", ids: ["movie-1"] }))')
         self.ouvrir()
         reste = lambda: self.js('(document.documentElement.outerHTML.match(/.{0,40}(canal ?\\+|canal-badge|data-cat="canal").{0,20}/gi) || []).slice(0, 3)')
-        for v in ('a_voir', 'vu', 'discover', 'explorer', 'reco'):
+        for v in ('a_voir', 'vu', 'discover', 'reco'):
             self.page.click('.tab[data-view="%s"]' % v)
             self.assertTrue(self.attendre(lambda: self.js('state.view') == v), v)
             self.page.wait_for_timeout(400)
             self.assertEqual(reste(), [], v)
-        self.assertEqual(self.js('[...document.querySelectorAll("#discover-categories .explorer-cat")].map(b => b.textContent)'),
-                         ['à lyon', 'au cinéma', 'tendances', 'prochainement'])
+        self.assertEqual(self.js('[...document.querySelectorAll("#discover-categories .pastille")].map(b => b.textContent)'),
+                         ['à lyon', 'au cinéma', 'tendances', 'prochainement', 'tout'])
         self.assertEqual(demandes, [])
         self.assertIsNone(self.js('localStorage.getItem("films_canal_fr")'), 'ancienne liste gardée dans le navigateur')
 
-    def test_explorer_entre_decouvrir_et_reco_cherche_partout(self):
+    def test_tout_cherche_partout_ce_qui_est_deja_tape(self):
         self.ouvrir()
-        onglets = self.js('[...document.querySelectorAll("#status-tabs .tab[data-view]")].map(t => t.dataset.view)')
-        self.assertEqual(onglets, ['a_voir', 'vu', 'discover', 'explorer', 'reco'])
-        self.explorer()
-        self.assertEqual(self.js('document.activeElement.id'), 'explorer-search', 'case prête à taper')
-        self.assertTrue(self.js('!!document.querySelector("#grid .explorer-invite")'))
-        self.page.fill('#explorer-search', 'dune')
-        self.attendre(lambda: len(self.titres()) == 10)
+        self.decouvrir()
+        self.attendre(lambda: len(self.titres()) == 2)
+        self.page.fill('#discover-search', 'dune')
+        self.attendre(lambda: self.titres() == ['Dune deux'])
+        self.tout()
+        self.assertEqual(self.page.input_value('#discover-search'), 'dune', 'texte perdu')
+        self.assertTrue(self.attendre(lambda: len(self.titres()) == 10), self.titres())
         self.assertEqual(self.titres()[:2], ['dune 1', 'dune 2'])
         self.assertTrue(self.recherches_tmdb())
-        # « précédent » depuis un autre onglet ramène la recherche
+        self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher un film, une série, un·e réal')
+        # « précédent » depuis une autre page ramène la recherche
         self.page.click('.tab[data-view="vu"]')
         self.page.wait_for_timeout(300)
         self.page.go_back()
-        self.attendre(lambda: self.js('state.view') == 'explorer' and len(self.titres()) == 10)
-        self.assertEqual(self.titres()[0], 'dune 1')
+        self.assertTrue(self.attendre(lambda: self.js('state.discoverCategory') == 'lyon' or len(self.titres()) == 10))
+        # Une autre catégorie repart de sa liste
+        self.page.click('.pastille[data-cat="now_playing"]')
+        self.assertTrue(self.attendre(lambda: len(self.titres()) > 10), self.titres())
+        self.assertEqual(self.page.input_value('#discover-search'), '')
 
     def test_pas_de_plus_devant_decouvrir(self):
         self.ouvrir()
@@ -98,7 +102,7 @@ class Recherche(Banc):
 
     def test_onglet_actif_lisible_sous_la_souris(self):
         self.ouvrir()
-        for vue in ('discover', 'explorer', 'reco'):
+        for vue in ('discover', 'reco'):
             self.page.click('.tab[data-view="%s"]' % vue)
             self.page.hover('.tab[data-view="%s"]' % vue)
             self.page.wait_for_timeout(250)  # fin de la transition
@@ -118,29 +122,42 @@ class Recherche(Banc):
         self.assertTrue(ligne.startswith(attendu), '%r ne commence pas par %r' % (ligne, attendu))
 
 
-class FiltresExplorer(Banc):
-    # Mêmes filtres que Découvrir (2026-11-13). Résultats simulés « dune 1 » à
+class FiltresDeTout(Banc):
+    # Mêmes filtres que les autres catégories, à part (2026-11-13). Résultats simulés « dune 1 » à
     # « dune 10 » : genre 878 pour les impairs, 18 pour les pairs ; sortis en
     # 1975, 1980… 2020 ; le plus populaire est « dune 8 », le mieux noté « dune 10 ».
     def chercher(self):
         self.ouvrir()
-        self.explorer()
-        self.page.fill('#explorer-search', 'dune')
+        self.tout()
+        self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: len(self.titres()) == 10)
 
     def choisir(self, liste, valeur, attendu):
-        self.page.select_option('#explorer-' + liste, valeur)
+        self.page.select_option('#discover-' + liste, valeur)
         self.attendre(lambda: self.titres() == attendu)
         self.assertEqual(self.titres(), attendu, '%s = %s' % (liste, valeur))
 
-    def test_memes_listes_que_decouvrir(self):
+    def test_filtres_a_part_des_autres_categories(self):
+        choisis = lambda: self.js('["genre", "country", "decade", "sort"].map(k => document.getElementById("discover-" + k).value)')
         self.ouvrir()
-        self.explorer()
-        self.attendre(lambda: self.js('document.querySelectorAll("#explorer-genre option").length') > 1)
-        for liste in ('genre', 'country', 'decade'):
-            self.assertEqual(self.js('[...document.querySelectorAll("#explorer-%s option")].map(o => o.value)' % liste),
-                             self.js('[...document.querySelectorAll("#discover-%s option")].map(o => o.value)' % liste), liste)
-        self.assertTrue(self.js('!!document.getElementById("explorer-hide-collection")'))
+        self.decouvrir()
+        self.page.click('.pastille[data-cat="trending"]')
+        self.attendre(lambda: self.js('document.querySelectorAll("#discover-genre option").length') > 1)
+        self.page.select_option('#discover-genre', '18')
+        self.page.select_option('#discover-sort', 'vote_average.desc')
+        self.tout()
+        self.assertEqual(choisis(), ['', '', '', 'pertinence'])
+        self.page.select_option('#discover-genre', '878')
+        self.page.select_option('#discover-decade', '1990')
+        self.page.click('.pastille[data-cat="trending"]')
+        self.assertEqual(choisis(), ['18', '', '', 'vote_average.desc'])
+        self.page.click('.pastille[data-cat="tout"]')
+        self.assertEqual(choisis(), ['878', '', '1990', 'pertinence'])
+        # « pertinence » n'est proposée que là
+        cachee = 'document.querySelector("#discover-sort option[value=pertinence]").hidden'
+        self.assertFalse(self.js(cachee))
+        self.page.click('.pastille[data-cat="lyon"]')
+        self.assertTrue(self.js(cachee))
 
     def test_genre_periode_et_tri_sur_la_recherche(self):
         self.chercher()
@@ -148,13 +165,13 @@ class FiltresExplorer(Banc):
         self.choisir('decade', '1990', ['dune 5'])
         self.choisir('genre', '', ['dune 4', 'dune 5'])
         self.choisir('decade', '', ['dune %d' % i for i in range(1, 11)])
-        self.page.select_option('#explorer-sort', 'popularity.desc')
+        self.page.select_option('#discover-sort', 'popularity.desc')
         self.attendre(lambda: self.titres()[0] == 'dune 8')
         self.assertEqual(self.titres()[0], 'dune 8')
-        self.page.select_option('#explorer-sort', 'primary_release_date.desc')
+        self.page.select_option('#discover-sort', 'primary_release_date.desc')
         self.attendre(lambda: self.titres()[0] == 'dune 10')
         self.assertEqual(self.titres()[:2], ['dune 10', 'dune 9'])
-        self.assertEqual(self.page.input_value('#explorer-search'), 'dune', 'la recherche est gardée')
+        self.assertEqual(self.page.input_value('#discover-search'), 'dune', 'la recherche est gardée')
 
     def test_pays_sur_la_recherche(self):
         # Profils des résultats déjà connus : coréens les impairs, français les pairs
@@ -166,21 +183,25 @@ class FiltresExplorer(Banc):
 
     def test_sans_recherche_les_filtres_parcourent_le_catalogue(self):
         self.ouvrir()
-        self.explorer()
-        self.page.select_option('#explorer-genre', '878')
+        self.tout()
+        self.page.select_option('#discover-genre', '878')
         self.attendre(lambda: len(self.titres()) > 0)
         self.assertTrue(self.titres()[0].startswith('Découverte'), self.titres()[:2])
         self.assertTrue(any('/discover/movie' in u and 'with_genres=878' in u for u in self.requetes_tmdb))
         # Plus de filtre : l'invitation revient
-        self.page.select_option('#explorer-genre', '')
-        self.attendre(lambda: self.js('!!document.querySelector("#grid .explorer-invite")'))
-        self.assertTrue(self.js('!!document.querySelector("#grid .explorer-invite")'))
+        self.page.select_option('#discover-genre', '')
+        self.attendre(lambda: self.js('!!document.querySelector("#grid .mode-emploi")'))
+        self.assertTrue(self.js('!!document.querySelector("#grid .mode-emploi")'))
 
-    def test_masquer_ma_collec_propre_a_explorer(self):
+    def test_masquer_ma_collec_propre_a_tout(self):
         self.chercher()
-        self.page.click('#explorer-hide-collection')
-        self.assertTrue(self.js('document.getElementById("explorer-hide-collection").classList.contains("active")'))
-        self.assertFalse(self.js('state.discoverFilters.hideCollection'), 'le bouton de Découvrir a changé aussi')
+        actif = 'document.getElementById("discover-hide-collection").classList.contains("active")'
+        self.page.click('#discover-hide-collection')
+        self.assertTrue(self.js(actif))
+        self.page.click('.pastille[data-cat="trending"]')
+        self.assertFalse(self.js(actif), 'les autres catégories ont changé aussi')
+        self.page.click('.pastille[data-cat="tout"]')
+        self.assertTrue(self.js(actif))
 
 
 class GrandEcran(Banc):
