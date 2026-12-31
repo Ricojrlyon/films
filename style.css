@@ -2398,6 +2398,13 @@ a.cast-item:hover { background: #fff; color: #0a0910; border: 0; transform: none
 .modal-section-label::before { display: inline; color: var(--g3); font: 500 13px var(--fm); vertical-align: 0.5em; }
 
 .ratings-row { gap: 14px; }
+/* Sans carte graphique, le flou du verre se recalcule à chaque image (une fiche
+   ouverte : 14 images par seconde, 60 sans lui) : des fonds plus opaques à la place */
+.sans-dessin *, .sans-dessin *::before, .sans-dessin *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.sans-dessin .tabs { background: rgb(38 33 52 / 0.94); }
+.sans-dessin .modal-backdrop { background: rgb(5 4 9 / 0.94); }
+.sans-dessin .card .meta { background: rgb(10 8 16 / 0.8); }
+.sans-dessin .ruban-haut { background: rgb(38 33 52 / 0.9); }
 @media (max-width: 760px) {
   /* Téléphone : plus aucun flou à calculer pendant le défilement, sauf sous le menu */
   .filter-bar, .filter-panel, .categories, .reco-header, .person-header, .wordmark, .stats-hero-coords, .admin-btn, .ruban-haut, #stats-numbers .stat-card, #stats-page .chart-section, .card .meta, .card.to-watch .a-voir-badge, .tmdb-in-collec, .modal-close { -webkit-backdrop-filter: none; backdrop-filter: none; }

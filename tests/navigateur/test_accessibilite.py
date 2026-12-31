@@ -33,8 +33,7 @@ class Accessibilite(Banc):
         film = self.page.locator('#year-best .year-best-film').first  # « film de l'année », pas le top 5 du bilan
         film.focus()
         film.press('Enter')
-        self.page.wait_for_timeout(500)
-        self.assertTrue(self.js('document.getElementById("modal-backdrop").classList.contains("open")'))
+        self.assertTrue(self.attendre(lambda: self.js('document.getElementById("modal-backdrop").classList.contains("open")')))
 
     def test_X6_Tab_reste_dans_les_mentions(self):
         self.ouvrir()

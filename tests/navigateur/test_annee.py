@@ -1,4 +1,4 @@
-# « Ton année en films » (2026-11-24) : écrans plein écran façon stories,
+# « L'année en films » (2026-11-24) : écrans plein écran façon stories,
 # ouverts par le bouton du bilan de l'année (TMDB simulé, banc.py). Leur code
 # (annee.js, annee.css) n'est demandé qu'avec la page Stats.
 import unittest
@@ -31,7 +31,7 @@ class TonAnnee(Banc):
         return self.js('document.getElementById("annee-backdrop").classList.contains("open")')
 
     def test_les_ecrans_et_les_chiffres_du_bilan(self):
-        self.ouvrir_annee()
+        self.ouvrir_annee(60000)  # pas d'avance toute seule sur une machine lente
         self.assertEqual(self.js('annee.ecrans.map(e => e.id)'), ECRANS)
         self.assertEqual(self.js('document.querySelectorAll("#annee-barres i").length'), len(ECRANS))
         # Les chiffres de l'écran « films » sont ceux du bilan de la même année

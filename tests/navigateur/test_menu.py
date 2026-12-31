@@ -54,8 +54,10 @@ class MenuPetitTelephone(Banc):
         self.verifier_place('vus, plus bas')
 
     def test_menu_de_verre(self):
-        # Transparent, flou, sans ombre (demandé le 2026-12-26) ; sur téléphone, moins de flou à calculer
+        # Transparent, flou, sans ombre (demandé le 2026-12-26) ; sur téléphone, moins de flou à calculer.
+        # Avec une carte graphique : les machines de GitHub n'en ont pas (.sans-dessin)
         self.ouvrir()
+        self.js('document.documentElement.classList.remove("sans-dessin")')
         ombres, fond, flou = self.js('''(() => { const s = q => getComputedStyle(document.querySelector(q));
           return [["#status-tabs", "#status-tabs .tab.active"].map(q => s(q).boxShadow), s("#status-tabs").backgroundColor, s("#status-tabs").backdropFilter]; })()''')
         self.assertEqual((ombres, fond, flou), (['none', 'none'], *(('rgba(38, 33, 52, 0.62)', 'blur(8px)') if self.largeur <= 760 else ('rgba(255, 255, 255, 0.12)', 'blur(24px) saturate(1.9)'))))
