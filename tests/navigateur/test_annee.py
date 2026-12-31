@@ -45,6 +45,28 @@ class TonAnnee(Banc):
         self.assertIn('%d films vus' % films, self.js('document.getElementById("annee-annonce").textContent'))
         self.assertEqual(self.erreurs, [])
 
+    # 3, puis 2, puis 1 : les trois étaient superposés au départ (2026-12-31)
+    def test_compte_a_rebours_un_chiffre_a_la_fois(self):
+        self.ouvrir_annee(60000)
+        visibles = """t => { const b = [...document.querySelectorAll('.annee-ecran:not(.parti) .ouv-amorce b')];
+          b.forEach(e => e.getAnimations().forEach(a => { a.pause(); a.currentTime = t; }));
+          return b.filter(e => +getComputedStyle(e).opacity > 0).map(e => e.textContent); }"""
+        self.assertEqual([self.page.evaluate(visibles, t) for t in (0, 350, 1050, 1750)], [['3'], ['3'], ['2'], ['1']])
+
+    # Le burger se tient : chaque couche touche celle du dessous, le fromage coule sur le steak
+    def test_burger_sans_vide_entre_les_couches(self):
+        self.ouvrir_annee(60000)
+        # Autant de genres que possible : le banc peut en avoir moins de cinq
+        self.js("""(() => { const g = [['Drame', 60], ['Comédie', 28], ['Science-Fiction', 16], ['Thriller', 16], ['Histoire', 9]];
+          annee.ecrans[%d] = storyGenres({ ...annee.d, genres: g }); anneeMontrer(%d); })()""" % ((ECRANS.index('genres'),) * 2))
+        self.js('document.querySelectorAll(".annee-ecran:not(.parti) .s-genres, .s-genres").forEach(e => e.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch { a.cancel(); } }))')
+        couches = self.js('[...document.querySelectorAll(".s-genres .couche")].map(c => { const r = c.getBBox(); return [r.y, r.y + r.height]; })')
+        self.assertEqual(len(couches), 7)
+        for dessous, dessus in zip(couches, couches[1:]):
+            self.assertGreater(dessus[1], dessous[0], couches)
+        self.assertGreater(couches[2][1] - couches[1][0], 15, 'le fromage coule sur le steak')
+        self.assertEqual(self.erreurs, [])
+
     def test_aucun_blocage_de_securite_sur_tous_les_ecrans(self):
         violations = []
         self.page.on('console', lambda m: 'Content Security Policy' in m.text and violations.append(m.text[:120]))

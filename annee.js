@@ -391,37 +391,51 @@ function storyTableau(d, x) {
 // ---- 8. Genres, en burger
 function storyGenres(d) {
   if (!d.genres.length) return null;
-  const max = d.genres[0][1], L = 236, x0 = 32;
-  // Bord ondulé (n bosses de hauteur h)
-  const vague = (y, n, h, sens = 1) => { let p = ''; const w = L / n; for (let i = 0; i < n; i++) p += `q${(w / 2).toFixed(1)} ${sens * h * (i % 2 ? 0.6 : 1.4)} ${w.toFixed(1)} 0`; return p; };
+  const max = d.genres[0][1], L = 236, x0 = 32, x1 = x0 + L;
+  const trait = `stroke="${NUIT}" stroke-width="4" stroke-linejoin="round"`;
+  const ligne = (a, b, y, c, e = 3) => `<path d="M${a} ${y}H${b}" stroke="${c}" stroke-width="${e}" stroke-linecap="round"/>`;
+  // Une couche (y : son haut, h : sa hauteur) descend un peu sur celle du dessous : jamais de vide entre elles
   const formes = [
-    (y, h) => `<rect x="${x0 - 4}" y="${y}" width="${L + 8}" height="${h}" rx="${Math.min(18, h / 2)}" fill="#6b2f1a"/><rect x="${x0 - 4}" y="${y}" width="${L + 8}" height="${h * 0.5}" rx="${Math.min(16, h / 2)}" fill="#8d4527"/>${[0.12, 0.3, 0.52, 0.71, 0.88].map((k, i) => `<ellipse cx="${x0 + L * k}" cy="${y + h * (i % 2 ? 0.75 : 0.2)}" rx="9" ry="3" fill="#53220f"/>`).join('')}`,
-    (y, h) => `<path d="M${x0 - 10} ${y}H${x0 + L + 10}V${y + h * 0.75}L${x0 + L - 14} ${y + h * 0.75}L${x0 + L - 34} ${y + h + 15}L${x0 + L - 56} ${y + h * 0.75}H${x0 + 96}L${x0 + 72} ${y + h + 20}L${x0 + 48} ${y + h * 0.75}H${x0 - 10}Z" fill="#ffc61a"/><rect x="${x0 - 10}" y="${y}" width="${L + 20}" height="6" fill="#ffe071"/>`,
-    (y, h) => `<rect x="${x0 + 2}" y="${y}" width="${L / 2 - 5}" height="${h}" rx="${h / 2.4}" fill="#ff3d4e"/><rect x="${x0 + L / 2 + 3}" y="${y}" width="${L / 2 - 5}" height="${h}" rx="${h / 2.4}" fill="#ff3d4e"/><rect x="${x0 + 12}" y="${y + 3}" width="${L / 2 - 26}" height="4" rx="2" fill="#ff8d94"/><rect x="${x0 + L / 2 + 14}" y="${y + 3}" width="${L / 2 - 26}" height="4" rx="2" fill="#ff8d94"/>`,
-    (y, h) => `<path d="M${x0 - 12} ${y + 4}H${x0 + L + 12}V${y + h - 7}M${x0 - 12} ${y + 4}V${y + h - 8}${vague(0, 9, 12).replace(/q/g, 'q')}" fill="none"/><path d="M${x0 - 6} ${y}H${x0 + L + 6}q12 ${h / 2} -6 ${h - 6}${(() => { let p = ''; for (let i = 0; i < 9; i++) p += `q${-L / 18} ${i % 2 ? 6 : 17} ${-L / 9} 0`; return p; })()}q-18 ${-(h - 6) / 2} -6 ${-(h - 6)}Z" fill="#4fd44a"/><path d="M${x0} ${y + 5}H${x0 + L}" stroke="#a8f58f" stroke-width="3" stroke-linecap="round"/>`,
-    (y, h) => `<rect x="${x0 + 4}" y="${y}" width="${L - 8}" height="${h}" rx="${h / 2.2}" fill="#c77dff"/><rect x="${x0 + 14}" y="${y + 4}" width="${L - 28}" height="${Math.max(3, h - 12)}" rx="${h / 3}" fill="#ecd0ff"/>`,
+    // Le steak
+    (y, h) => `<rect x="${x0 - 2}" y="${y}" width="${L + 4}" height="${h + 3}" rx="20" fill="#6b2f1a" ${trait}/><rect x="${x0 + 4}" y="${y + 5}" width="${L - 8}" height="${h * 0.24}" rx="8" fill="#8d4527"/>${[[0.36, 0.52], [0.5, 0.78], [0.64, 0.5], [0.24, 0.84], [0.74, 0.84]].map(([a, b]) => `<ellipse cx="${x0 + L * a}" cy="${y + h * b}" rx="7" ry="2.6" fill="#4a1d0d"/>`).join('')}`,
+    // Le fromage : une tranche posée sur le steak, qui fond et coule dessus
+    (y, h) => {
+      const b = y + h + 2, goutte = (a, l, long, k) => `<g class="coule" style="transform-origin:0 ${b - 2}px;--c:${k}s"><path d="M${a} ${b - 2}V${b + long - l / 2}a${l / 2} ${l / 2} 0 0 0 ${l} 0V${b - 2}" fill="#ffc61a" ${trait}/><path d="M${a + 2} ${b - 4}h${l - 4}v6h${4 - l}Z" fill="#ffc61a"/></g>`;
+      return `<path d="M${x0 - 9} ${b}V${y + 8}q0 -8 8 -8H${x1 + 1}q8 0 8 8V${b}Z" fill="#ffc61a" ${trait}/>${ligne(x0 + 4, x1 - 4, y + 6, '#ffe98a')}${goutte(x0 - 9, 22, 22, 0)}${goutte(x0 + 70, 30, 24, 0.12)}${goutte(x0 + 118, 20, 15, 0.2)}${goutte(x0 + 158, 26, 26, 0.06)}${goutte(x1 - 13, 22, 19, 0.16)}`;
+    },
+    // La tomate, ses pépins
+    (y, h) => `<rect x="${x0 + 1}" y="${y}" width="${L - 2}" height="${h + 3}" rx="${h / 2.2}" fill="#ff3d4e" ${trait}/>${ligne(x0 + 18, x1 - 18, y + 6, '#ff9aa2')}${[146, 163, 180].map((a, i) => `<ellipse cx="${x0 + a}" cy="${y + h * (i % 2 ? 0.7 : 0.55)}" rx="4.5" ry="2.6" fill="#ffd9a0" transform="rotate(${[-20, 15, -10][i]} ${x0 + a} ${y + h * (i % 2 ? 0.7 : 0.55)})"/>`).join('')}`,
+    // La salade, son bord frisé
+    (y, h) => {
+      const n = 9, l = (L + 20) / n;
+      return `<path d="M${x0 - 4} ${y}H${x1 + 4}Q${x1 + 18} ${y + h / 2} ${x1 + 10} ${y + h}${Array.from({ length: n }, (_, i) => `q${-l / 2} ${i % 2 ? 9 : 20} ${-l} 0`).join('')}Q${x0 - 18} ${y + h / 2} ${x0 - 4} ${y}Z" fill="#4fd44a" ${trait}/>${ligne(x0 + 6, x1 - 6, y + 6, '#b4f79c')}`;
+    },
+    // L'oignon
+    (y, h) => `<rect x="${x0 + 4}" y="${y}" width="${L - 8}" height="${h + 3}" rx="${h / 2.2}" fill="#f1dcff" ${trait}/>${ligne(x0 + 18, x1 - 18, y + 5.5, '#c77dff')}${ligne(x0 + 18, x1 - 18, y + h - 2.5, '#d9a8ff', 2)}`,
   ];
-  // De bas en haut : le genre le plus vu porte tout le reste
-  let y = 548, couches = '', noms = '';
+  // De bas en haut : le genre le plus vu porte tout le reste. Hauteurs réduites
+  // ensemble si le burger devait toucher le titre
+  const brut = d.genres.map(([, n]) => 24 + 44 * n / max), serre = Math.min(1, 262 / brut.reduce((a, b) => a + b, 0));
+  let y = 546, couches = '';
   const pose = (html, bas, d) => `<g class="couche" style="transform-origin:150px ${bas}px;${anneeSec(d)}">${html}</g>`;
-  couches += pose(`<path d="M${x0 - 6} ${y}H${x0 + L + 6}V${y + 14}q0 26 -34 26H${x0 + 28}q-34 0 -34 -26Z" fill="#f2a33a"/><path d="M${x0 - 6} ${y}H${x0 + L + 6}V${y + 8}H${x0 - 6}Z" fill="#ffd58a"/>`, y + 40, 0.3);
+  couches += pose(`<path d="M${x0 - 6} ${y + 6}q0 -6 6 -6H${x1}q6 0 6 6V${y + 14}q0 26 -34 26H${x0 + 28}q-34 0 -34 -26Z" fill="#f2a33a" ${trait}/>${ligne(x0 + 1, x1 - 1, y + 5.5, '#ffe0a3', 6)}<path d="M${x0 + 22} ${y + 33}H${x1 - 22}" stroke="#d98522" stroke-width="5" stroke-linecap="round"/>`, y + 40, 0.3);
   d.genres.forEach(([g, n], i) => {
-    const h = Math.round(24 + 44 * n / max);
-    y -= h + 1;
-    couches += pose(formes[i](y, h) + `<text x="${x0 + 14}" y="${y + h / 2 + 1}" class="g" fill="${i === 0 ? '#fff' : NUIT}">${escapeHtml(g.toLowerCase())}</text><text x="${x0 + L - 12}" y="${y + h / 2 + 1}" class="gn" fill="${i === 0 ? '#ffc61a' : NUIT}">${n}</text>`, y + h, 0.75 + i * 0.42);
+    const h = Math.round(brut[i] * serre), c = i ? NUIT : '#fff', milieu = y - h / 2 + (i ? 3 : 6);
+    y -= h;
+    couches += pose(formes[i](y, h) + `<text x="${x0 + 14}" y="${milieu}" class="g" fill="${c}">${escapeHtml(g.toLowerCase())}</text><text x="${x1 - 14}" y="${milieu}" class="gn" fill="${i ? c : '#ffc61a'}">${n}</text>`, y + h, 0.75 + i * 0.42);
   });
-  const dPain = 0.75 + d.genres.length * 0.42, sesames = [[70, 40], [104, 18], [140, 32], [172, 14], [204, 36], [232, 48], [122, 50], [184, 54], [90, 58]];
-  couches += pose(`<path d="M${x0 - 6} ${y}V${y - 18}Q${x0 + 4} ${y - 88} 150 ${y - 90}Q${x0 + L - 4} ${y - 88} ${x0 + L + 6} ${y - 18}V${y}Z" fill="#f2a33a"/><path d="M${x0 + 22} ${y - 44}Q${x0 + 44} ${y - 76} 128 ${y - 80}" stroke="#ffd58a" stroke-width="7" stroke-linecap="round" fill="none"/>${sesames.map(([a, b], i) => `<ellipse cx="${a}" cy="${y - 82 + b}" rx="5" ry="3" fill="#fff6d6" transform="rotate(${i * 47 % 60 - 30} ${a} ${y - 82 + b})"/>`).join('')}`, y, dPain);
-  const haut = y - 90;
+  const dPain = 0.75 + d.genres.length * 0.42, haut = y - 90;
+  const sesames = [[96, 34, -25], [124, 16, 12], [152, 38, 5], [182, 18, -18], [208, 36, 24], [234, 52, 38], [118, 56, 18], [180, 58, -8], [72, 58, -40]];
+  couches += pose(`<path d="M${x0 - 8} ${y - 4}V${y - 16}C${x0 - 6} ${y - 66} ${x0 + 48} ${haut} 150 ${haut}S${x1 + 6} ${y - 66} ${x1 + 8} ${y - 16}V${y - 4}q0 7 -7 7H${x0 - 1}q-7 0 -7 -7Z" fill="#f2a33a" ${trait}/><path d="M${x0 + 8} ${y - 34}Q${x0 + 24} ${y - 66} ${x0 + 62} ${y - 77}" stroke="#ffd58a" stroke-width="7" stroke-linecap="round" fill="none"/>${ligne(x0, x1, y - 3.5, '#d98522', 5)}${sesames.map(([a, b, r]) => `<ellipse cx="${a}" cy="${haut + b}" rx="5.5" ry="3.2" fill="#fff6d6" transform="rotate(${r} ${a} ${haut + b})"/>`).join('')}<ellipse cx="150" cy="${haut + 9}" rx="8" ry="3" fill="#b96a14"/>`, y, dPain);
   return { id: 'genres', tete: '#fff', fond: '#5a18c9', duree: 9000, entree: 'diagonale', resume: `tes genres : ${d.genres.map(([g, n]) => g + ' ' + n).join(', ')}`, html: `
     <div class="annee-ecran s-genres">
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><g class="tourne-lent" style="transform-origin:150px 400px">${anneeRayons(150, 400, 560, 16, '#6d2be0')}</g>
-        <ellipse cx="150" cy="592" rx="136" ry="16" fill="#3b0c8f"/><ellipse cx="150" cy="586" rx="128" ry="13" fill="#fff"/><ellipse cx="150" cy="584" rx="104" ry="8" fill="#e4dcff"/></svg>
+        <ellipse cx="150" cy="596" rx="142" ry="15" fill="#3b0c8f"/><ellipse cx="150" cy="587" rx="138" ry="14" fill="#fff" ${trait}/><ellipse cx="150" cy="585" rx="112" ry="8" fill="#e4dcff"/></svg>
       <div class="annee-bloc" style="top:60px;left:20px;right:20px;color:#fff"><div class="annee-titre" style="font-size:32px;line-height:.95">${anneeMots('ton menu de l\'année', 0.1)}</div></div>
       <svg class="annee-fond" viewBox="0 0 300 640" role="img" aria-label="${escapeHtml(d.genres.map(([g, n]) => g + ' ' + n).join(', '))}">
         ${couches}
-        <g class="pique" style="--d:${(dPain + 0.55).toFixed(2)}s"><path d="M150 ${haut + 34}V${haut - 42}" stroke="#ffe9a8" stroke-width="5" stroke-linecap="round"/><path class="drapeau" d="M152 ${haut - 42}h82l-13 14l13 14h-82z" fill="#ff3d6e"/><text x="188" y="${haut - 27}" class="dr">bien garni</text></g>
-        <g class="fumee" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">${[62, 104, 218].map((a, i) => `<path d="M${a} ${haut + 6 + (i === 1 ? -14 : 0)}q-10 -12 0 -24t0 -24" style="${anneeSec(dPain + 0.6 + i * 0.5)}"/>`).join('')}</g>
+        <g class="pique" style="--d:${(dPain + 0.55).toFixed(2)}s"><path d="M150 ${haut + 8}V${haut - 42}" stroke="${NUIT}" stroke-width="8" stroke-linecap="round"/><path class="drapeau" d="M152 ${haut - 43}h84l-13 15l13 15h-84z" fill="#ff3d6e" ${trait}/><path d="M150 ${haut + 8}V${haut - 42}" stroke="#ffe9a8" stroke-width="4" stroke-linecap="round"/><text x="189" y="${haut - 27}" class="dr">bien garni</text></g>
+        <g class="fumee" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">${[60, 102, 256].map((a, i) => `<path d="M${a} ${haut + [4, -10, 16][i]}q-10 -12 0 -24t0 -24" style="${anneeSec(dPain + 0.6 + i * 0.5)}"/>`).join('')}</g>
       </svg>
     </div>` };
 }
