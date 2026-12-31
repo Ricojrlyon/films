@@ -10,7 +10,7 @@ name: tests
 
 on:
   push:
-    paths: ['app.js', 'style.css', 'annee.js', 'annee.css', 'fond.js', 'index.html', 'tests/**', '.github/**']
+    paths: ['app.js', 'style.css', 'annee.js', 'annee.css', 'fond.js', 'index.html', 'manifest.webmanifest', '*.png', '*.jpg', 'tests/**', '.github/**']
   workflow_dispatch:
 
 permissions:

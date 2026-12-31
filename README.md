@@ -16,7 +16,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 - **Fond animé** (`fond.js`, WebGL2) : sans carte graphique, un dégradé fixe et plus de flou ; mouvements réduits, une image fixe ; sur téléphone, rien n'est dessiné pendant un défilement rapide. Partout, un bloc hors de l'écran arrête ses animations (`.hors-ecran`).
 - **Textes neutres** : le site ne dit jamais « tu » (« films à voir », « réessayer plus tard »).
 - **Mode édition** (cadenas) : ajouter, noter, modifier, supprimer, re-matcher.
-- **Application** : s'installe sur l'écran d'accueil (manifeste et icône « \*F » vert acide décalé de rose et de bleu, comme l'aperçu de partage et l'icône d'onglet). Le bouton « précédent » referme ce qui a été ouvert en dernier.
+- **Application** : s'installe sur l'écran d'accueil (manifeste et icône : l'astérisque de l'enseigne sur un clap, comme l'aperçu de partage et l'icône d'onglet). Le bouton « précédent » referme ce qui a été ouvert en dernier.
 
 ## Fichiers
 
@@ -28,7 +28,7 @@ Site personnel de suivi de films et séries, sur GitHub Pages, sans build ni ser
 | `films.json` | La base de données vivante |
 | `cinemas_lyon.json` | Écrit chaque jour par le robot |
 | `fonts/` | Les polices (licence OFL), `polices.css` : Unbounded, Bodoni Moda, Geist et Geist Mono pour le site, Bungee, Bricolage Grotesque et JetBrains Mono pour les stories |
-| `manifest.webmanifest`, `icone-*.png`, `apple-touch-icon.png`, `apercu.png`, `tmdb.svg` | Application, aperçu de partage, logo TMDB |
+| `manifest.webmanifest`, `icone-*.png`, `apple-touch-icon.png`, `apercu.jpg`, `tmdb.svg` | Application, aperçu de partage, logo TMDB |
 | `.github/workflows/`, `.github/scripts/` | Robot des cinémas de Lyon et lancement des tests |
 | `tests/` | Tests, à côté du site (le site n'en dépend pas) |
 
