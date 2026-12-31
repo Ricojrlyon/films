@@ -59,7 +59,7 @@ test('D9 : messages d\'erreur compréhensibles', () => {
   assert.match(ctx.messageErreur(new Error('github put 401: Bad credentials')), /token refusé/);
   assert.match(ctx.messageErreur(new Error('github put 409: conflict')), /changer sur un autre appareil/);
   ctx.console = { ...console, error() {} }; // le cas inconnu est aussi écrit dans la console
-  assert.match(ctx.messageErreur(new Error('autre chose')), /recharge la page, puis réessaie \(détail : autre chose\)/);
+  assert.match(ctx.messageErreur(new Error('autre chose')), /recharger la page, puis réessayer \(détail : autre chose\)/);
 });
 
 test('D10 : un enregistrement en cours est compté (la page demande avant de se fermer)', async () => {
@@ -85,7 +85,7 @@ test('D11 : le ticket de la fiche, une phrase par date et par lieu', () => {
   assert.equal(t('2026-10', ''), 'Vu en octobre 2026');
   assert.equal(t(null, 'Cinéma'), 'Vu au cinéma');
   assert.equal(t('', ''), 'Vu, date inconnue');
-  assert.equal(t(null, null, 'a_voir'), 'Dans ta liste');
+  assert.equal(t(null, null, 'a_voir'), 'Dans la liste');
   // Lieu saisi à la main dans films.json : affiché tel quel, sans code
   assert.match(ctx.texteVisionnage({ statut: 'vu', date_vue: '2026', lieu: '<img>' }), /&lt;img&gt;/);
 });
@@ -109,6 +109,6 @@ test('D13 : date de visionnage saisie, un mois futur refusé et un mois sans ann
   assert.match(lire('2026', '06'), /juin 2026 n'est pas encore arrivé/);
   assert.match(lire('2027', '01'), /année invalide/);
   assert.match(lire('26', ''), /année invalide/);
-  assert.match(lire('', '03'), /ajoute l'année/);
+  assert.match(lire('', '03'), /ajouter l'année/);
   assert.match(lire('', '', false, true), /année invalide/, 'une année illisible ne disparaît pas en silence');
 });

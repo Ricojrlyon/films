@@ -233,7 +233,7 @@ class Edition(Banc):
         self.rematche(b)  # la même fiche TMDB
         self.page.wait_for_timeout(500)
         self.assertEqual(self.journal(), [200], 'un second exemplaire a été envoyé')
-        self.assertIn('déjà dans ta collection', self.js('document.getElementById("rematch-status").textContent'))
+        self.assertIn('déjà dans la collection', self.js('document.getElementById("rematch-status").textContent'))
         self.assertIsNotNone(self.film(b))
 
     def test_rematch_en_echec(self):
@@ -278,7 +278,7 @@ class Edition(Banc):
         self.page.clock.set_fixed_time('2026-05-10T12:00:00')
         self.ouvre(id_)
         erreur = lambda: self.js('(() => { const e = document.querySelector(".edit-form-error"); return e.style.display === "none" ? "" : e.textContent; })()')
-        for annee, mois, attendu in (('2026', '12', 'décembre 2026 n\'est pas encore arrivé'), ('', '03', 'ajoute l\'année')):
+        for annee, mois, attendu in (('2026', '12', 'décembre 2026 n\'est pas encore arrivé'), ('', '03', 'ajouter l\'année')):
             self.page.fill('#edit-date-year', annee)
             self.page.select_option('#edit-date-month', mois)
             self.page.click('.edit-form .edit-save')
@@ -302,7 +302,7 @@ class Edition(Banc):
         self.page.fill('#tmdb-add-year', '')
         self.page.click('#tmdb-add-save')
         self.page.wait_for_timeout(300)
-        self.assertIn('ajoute l\'année', self.js('document.getElementById("toast").textContent'))
+        self.assertIn('ajouter l\'année', self.js('document.getElementById("toast").textContent'))
         self.assertEqual(self.journal(), [])
 
     # ---- cadenas

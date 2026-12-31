@@ -102,7 +102,7 @@ test('D3 : re-match vers un film déjà dans la collection refusé', async () =>
   await ctx.confirmRematch({ id: 2, media_type: 'movie', title: 'Film 2' });
   const ids = app.state.films.map(f => f.id);
   assert.equal(new Set(ids).size, ids.length, 'doublon d\'id créé');
-  assert.equal(statut.textContent, 'ce film est déjà dans ta collection');
+  assert.equal(statut.textContent, 'ce film est déjà dans la collection');
 });
 
 test('D12 : une note jamais enregistrée ne gagne pas contre une note faite ailleurs', async () => {

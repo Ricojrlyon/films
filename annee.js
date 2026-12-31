@@ -1,4 +1,4 @@
-// TON ANNÉE EN FILMS : les écrans façon stories (2026-11-24, redessinés le 2026-12-27)
+// L'ANNÉE EN FILMS : les écrans façon stories (2026-11-24, redessinés le 2026-12-27)
 // Fichier à part, demandé par chargerAnnee (app.js) quand le bilan s'affiche :
 // il ne pèse rien au démarrage. Il se sert des fonctions d'app.js (donneesAnnee,
 // escapeHtml, tmdbResize…) ; ses styles sont dans annee.css.
@@ -113,12 +113,12 @@ function donneesStories(d, prec, maintenant = new Date()) {
     ['tendresse', d.note == null ? 0 : Math.round(d.note * 10)],
   ];
   const [salle, frais, voyage, curieux] = traits.map(t => t[1]);
-  const profil = salle >= 50 && frais >= 50 ? ['premier rang', 'tu vois les films dès leur sortie, et de préférence sur grand écran']
-    : frais < 35 ? ['fouille d\'archives', 'les sorties attendront : tu préfères remonter le temps']
-    : voyage >= 75 ? ['sans frontières', 'ton cinéma change de pays presque à chaque séance']
-    : curieux >= 75 ? ['tête chercheuse', 'tu passes ton temps à découvrir de nouveaux réals']
+  const profil = salle >= 50 && frais >= 50 ? ['premier rang', 'les films vus dès leur sortie, et de préférence sur grand écran']
+    : frais < 35 ? ['fouille d\'archives', 'les sorties attendront : place aux films d\'avant']
+    : voyage >= 75 ? ['sans frontières', 'un autre pays presque à chaque séance']
+    : curieux >= 75 ? ['tête chercheuse', 'toujours en quête de nouveaux réals']
     : salle >= 50 ? ['salle obscure', 'rien ne remplace le noir, le fauteuil et le grand écran']
-    : ['électron libre', 'aucune case ne te va, et c\'est très bien'];
+    : ['électron libre', 'aucune case ne convient, et c\'est très bien'];
   return {
     prec: prec && prec.films ? { films: fp.length, salle: lieu(fp, 'Cinéma'), note: prec.note, femmes: prec.femmes } : null,
     salle: { n: lieu(fs, 'Cinéma'), films: fs.filter(f => f.user.lieu === 'Cinéma' && f.backdrop).sort(parNote).slice(0, 4) },
@@ -139,16 +139,16 @@ function storyOuverture(d) {
     const l = Array.from({ length: 6 }, (_, i) => mur[(c * 6 + i) % mur.length]).map(f => anneeImg(f, 'w154')).join('');
     return `<div class="${c % 2 ? 'descend' : 'monte'}">${l}${l}</div>`;
   }).join('');
-  return { id: 'ouverture', tete: '#fff', fond: '#120a1f', duree: 8000, entree: 'zap', resume: `ton année ${Y} en films`, html: `
+  return { id: 'ouverture', tete: '#fff', fond: '#120a1f', duree: 8000, entree: 'zap', resume: `l'année ${Y} en films`, html: `
     <div class="annee-ecran s-ouv">
       <div class="ouv-trou"><div class="ouv-mur">${colonnes}</div>
         <div class="ouv-pochoir"><span style="--d:2.15s">${Y.slice(0, 2)}</span><span style="--d:2.35s">${Y.slice(2)}</span></div></div>
       <div class="ouv-fantome rose" aria-hidden="true"><span>${Y.slice(0, 2)}</span><span>${Y.slice(2)}</span></div>
       <div class="ouv-fantome bleu" aria-hidden="true"><span>${Y.slice(0, 2)}</span><span>${Y.slice(2)}</span></div>
       <div class="ouv-enseigne" style="--d:2.9s">*films</div>
-      ${anneeRuban('ton année en films', 'r-rose', 'top:516px;--r:3.2deg;--d:3.1s')}
-      ${anneeRuban('ton année en films', 'r-vert', 'top:510px;--r:-4deg;--d:2.9s')}
-      <div class="ouv-pied k" style="--d:3.4s">installe-toi,<br>la séance commence</div>
+      ${anneeRuban('l\'année en films', 'r-rose', 'top:516px;--r:3.2deg;--d:3.1s')}
+      ${anneeRuban('l\'année en films', 'r-vert', 'top:510px;--r:-4deg;--d:2.9s')}
+      <div class="ouv-pied k" style="--d:3.4s">silence,<br>la séance commence</div>
       <div class="ouv-amorce" aria-hidden="true"><i class="balai"></i><i class="croix"></i>
         <b style="--d:0s">3</b><b style="--d:.7s">2</b><b style="--d:1.4s">1</b><i class="rayures"></i></div>
       <div class="eclair" style="--d:2.05s"></div>
@@ -236,7 +236,7 @@ function storyHeures(d, x) {
     <div class="annee-ecran s-heures">
       <div class="heures-nuit"></div>
       <div class="heures-roue"><i class="soleil"></i><i class="lune"></i></div>
-      <div class="annee-bloc k heures-titre" style="--d:.1s">tu as passé</div>
+      <div class="annee-bloc k heures-titre" style="--d:.1s">au total</div>
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
         <path d="M-10 470H310V650H-10z" fill="#ff5a36"/><path d="M-10 470H310" stroke="${NUIT}" stroke-width="5"/>
         <g class="tele"><path d="M112 172L88 128M188 172L214 122" stroke="${NUIT}" stroke-width="6" stroke-linecap="round"/><circle cx="88" cy="126" r="6" fill="#ff3d6e"/><circle cx="214" cy="120" r="6" fill="#ff3d6e"/>
@@ -248,7 +248,7 @@ function storyHeures(d, x) {
       <div class="heures-ecran"><div class="heures-n">${anneeCompte(d.heures, 0.6, '', 0, 2.6)}</div><div class="heures-mot">heures<br>devant l'écran</div><i class="lignes"></i></div>
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true" style="z-index:3">${mais}
         <g class="k" style="--d:.5s"><path d="M184 446h52l-8 50h-36z" fill="#fff"/><path d="M196 446l3 50M210 446v50M224 446l-3 50" stroke="#ff3d6e" stroke-width="6"/><path d="M184 446q6-12 14-6q6-12 14-3q8-9 13 2q10-5 11 7z" fill="#ffe9a8"/></g></svg>
-      ${j ? `<div class="heures-soit k" style="--d:3.1s">soit <b>${j} jour${anneeS(j)}${h ? ` et ${h} heure${anneeS(h)}` : ''}</b><br>sans t'arrêter</div>` : ''}
+      ${j ? `<div class="heures-soit k" style="--d:3.1s">soit <b>${j} jour${anneeS(j)}${h ? ` et ${h} heure${anneeS(h)}` : ''}</b><br>sans interruption</div>` : ''}
       ${x.long && x.court !== x.long ? bande(x.court, 'court', 'le plus court', 4) + bande(x.long, 'long', 'le plus long', 4.35) : ''}
     </div>` };
 }
@@ -278,7 +278,7 @@ function storyTemps(d) {
         <div class="annee-titre" style="font-size:25px;color:#f6ff3a">${anneeMots(`et ${d.rattrapages} rattrapage${anneeS(d.rattrapages)}`, 1.9)}</div></div>
       ${pa ? `<div class="temps-cadran k" style="--d:2.3s"><small>destination</small><b>${anneeCompte(+pa.year, 2.7, '', +Y, 1.5)}</b><i></i></div>
       ${anneeImg(pa, 'w342', 'carte sort', 'width:66px;left:206px;top:374px;--r:6deg;--d:4s')}
-      <div class="annee-bloc annee-petit k" style="top:470px;left:22px;right:104px;color:#fff;font-size:12.5px;line-height:1.25;--d:4.3s">ton plus vieux film&nbsp;:<br><b style="color:#f6ff3a">${anneeTitreDe(pa)}</b></div>` : ''}
+      <div class="annee-bloc annee-petit k" style="top:470px;left:22px;right:104px;color:#fff;font-size:12.5px;line-height:1.25;--d:4.3s">le plus vieux film&nbsp;:<br><b style="color:#f6ff3a">${anneeTitreDe(pa)}</b></div>` : ''}
       <div class="temps-decennies">${barres}</div>` : ''}
     </div>` };
 }
@@ -298,13 +298,13 @@ function storySalle(d, x) {
   }
   const pct = d.cine, plus = x.prec ? n - x.prec.salle : 0;
   const ailleurs = d.films - n;
-  return { id: 'salle', tete: '#fff', fond: '#3a0616', duree: 9500, entree: 'rideau', resume: `${n} séances au cinéma, ${pct} % de ton année`, html: `
+  return { id: 'salle', tete: '#fff', fond: '#3a0616', duree: 9500, entree: 'rideau', resume: `${n} séances au cinéma, ${pct} % de l'année`, html: `
     <div class="annee-ecran s-salle">
       <div class="salle-ecran">${x.salle.films.map((f, i) => anneeDecor(f, 'plan', anneeSec(1.2 + i * 1.7))).join('')}
         <div class="salle-texte"><div class="salle-n">${anneeCompte(n, 1.7, '', 0, 2.2)}</div><div>séances en salle</div></div></div>
       <div class="salle-lumiere"></div>
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">${sieges}</svg>
-      <div class="salle-billet k" style="--d:4.3s"><b>${pct}&nbsp;%</b><span>de ton année sur grand écran${plus ? `<br><small>${Math.abs(plus)} séance${anneeS(Math.abs(plus))} de ${plus > 0 ? 'plus' : 'moins'} qu'en ${+d.annee - 1}</small>` : ''}</span></div>
+      <div class="salle-billet k" style="--d:4.3s"><b>${pct}&nbsp;%</b><span>de l'année sur grand écran${plus ? `<br><small>${Math.abs(plus)} séance${anneeS(Math.abs(plus))} de ${plus > 0 ? 'plus' : 'moins'} qu'en ${+d.annee - 1}</small>` : ''}</span></div>
       ${ailleurs ? `<div class="annee-bloc annee-petit k" style="bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#ffb3c4;--d:4.8s">et ${ailleurs} hors des salles</div>` : ''}
       <div class="rideau g"></div><div class="rideau dr"></div><div class="salle-fronton"></div>
     </div>` };
@@ -326,10 +326,10 @@ function storyMois(d) {
   });
   const ampoules = Array.from({ length: 24 }, (_, i) => `<circle class="ampoule" cx="${(133 * Math.cos(i * Math.PI / 12)).toFixed(1)}" cy="${(133 * Math.sin(i * Math.PI / 12)).toFixed(1)}" r="4" style="${anneeSec((i % 2) * 0.35)}"/>`).join('');
   const nom = MOIS_FR[d.moisTop], f = d.filmDuMois;
-  return { id: 'mois', tete: NUIT, fond: '#b8b2ff', duree: 9000, entree: 'iris', resume: `ton mois le plus chargé : ${nom}, ${d.moisMax} films`, html: `
+  return { id: 'mois', tete: NUIT, fond: '#b8b2ff', duree: 9000, entree: 'iris', resume: `le mois le plus chargé : ${nom}, ${d.moisMax} films`, html: `
     <div class="annee-ecran s-mois">
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><g class="tourne-lent" style="transform-origin:150px 268px">${anneeRayons(150, 268, 520, 18, '#c9c4ff')}</g></svg>
-      <div class="annee-bloc" style="top:62px;left:0;right:0;text-align:center"><div class="annee-titre annee-noir" style="font-size:25px">${anneeMots('ton mois le plus chargé', 0.2)}</div></div>
+      <div class="annee-bloc" style="top:62px;left:0;right:0;text-align:center"><div class="annee-titre annee-noir" style="font-size:25px">${anneeMots('le mois le plus chargé', 0.2)}</div></div>
       <svg class="mois-roue" viewBox="-150 -150 300 300" role="img" aria-label="films vus chaque mois">
         <circle r="144" fill="#ff3d6e" stroke="${NUIT}" stroke-width="4"/><circle r="124" fill="${NUIT}"/>${ampoules}
         <g class="roue" style="--fin:${1440 - d.moisTop * 30}deg">${roue}</g>
@@ -360,7 +360,7 @@ function storyTableau(d, x) {
     return l.map(s => s.padEnd(14));
   };
   const cases = (s, cls) => [...s].map(c => `<i class="${cls}" data-c="${escapeHtml(c)}">${escapeHtml(c)}</i>`).join('');
-  return { id: 'tableau', tete: '#fff', fond: '#0d0d10', duree: 10500, entree: 'volets', resume: `ton meilleur film de chaque mois : ${lignes.map(([i, f]) => `${MOIS_FR[i]}, ${displayTitle(f.id, f.title)}`).join(' ; ')}`, html: `
+  return { id: 'tableau', tete: '#fff', fond: '#0d0d10', duree: 10500, entree: 'volets', resume: `le meilleur film de chaque mois : ${lignes.map(([i, f]) => `${MOIS_FR[i]}, ${displayTitle(f.id, f.title)}`).join(' ; ')}`, html: `
     <div class="annee-ecran s-tableau">
       <div class="tab-tete k" style="--d:0s"><span>◷ ${d.annee}</span><b>le meilleur de chaque mois</b></div>
       <div class="tab-lignes" aria-hidden="true" style="--h:${Math.min(44, Math.floor(528 / lignes.length))}px">${lignes.map(([i, f]) => { const [a, b] = deux(displayTitle(f.id, f.title)); return `
@@ -427,11 +427,11 @@ function storyGenres(d) {
   const dPain = 0.75 + d.genres.length * 0.42, haut = y - 90;
   const sesames = [[96, 34, -25], [124, 16, 12], [152, 38, 5], [182, 18, -18], [208, 36, 24], [234, 52, 38], [118, 56, 18], [180, 58, -8], [72, 58, -40]];
   couches += pose(`<path d="M${x0 - 8} ${y - 4}V${y - 16}C${x0 - 6} ${y - 66} ${x0 + 48} ${haut} 150 ${haut}S${x1 + 6} ${y - 66} ${x1 + 8} ${y - 16}V${y - 4}q0 7 -7 7H${x0 - 1}q-7 0 -7 -7Z" fill="#f2a33a" ${trait}/><path d="M${x0 + 8} ${y - 34}Q${x0 + 24} ${y - 66} ${x0 + 62} ${y - 77}" stroke="#ffd58a" stroke-width="7" stroke-linecap="round" fill="none"/>${ligne(x0, x1, y - 3.5, '#d98522', 5)}${sesames.map(([a, b, r]) => `<ellipse cx="${a}" cy="${haut + b}" rx="5.5" ry="3.2" fill="#fff6d6" transform="rotate(${r} ${a} ${haut + b})"/>`).join('')}<ellipse cx="150" cy="${haut + 9}" rx="8" ry="3" fill="#b96a14"/>`, y, dPain);
-  return { id: 'genres', tete: '#fff', fond: '#5a18c9', duree: 9000, entree: 'diagonale', resume: `tes genres : ${d.genres.map(([g, n]) => g + ' ' + n).join(', ')}`, html: `
+  return { id: 'genres', tete: '#fff', fond: '#5a18c9', duree: 9000, entree: 'diagonale', resume: `les genres les plus vus : ${d.genres.map(([g, n]) => g + ' ' + n).join(', ')}`, html: `
     <div class="annee-ecran s-genres">
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true"><g class="tourne-lent" style="transform-origin:150px 400px">${anneeRayons(150, 400, 560, 16, '#6d2be0')}</g>
         <ellipse cx="150" cy="596" rx="142" ry="15" fill="#3b0c8f"/><ellipse cx="150" cy="587" rx="138" ry="14" fill="#fff" ${trait}/><ellipse cx="150" cy="585" rx="112" ry="8" fill="#e4dcff"/></svg>
-      <div class="annee-bloc" style="top:60px;left:20px;right:20px;color:#fff"><div class="annee-titre" style="font-size:32px;line-height:.95">${anneeMots('ton menu de l\'année', 0.1)}</div></div>
+      <div class="annee-bloc" style="top:60px;left:20px;right:20px;color:#fff"><div class="annee-titre" style="font-size:32px;line-height:.95">${anneeMots('le menu de l\'année', 0.1)}</div></div>
       <svg class="annee-fond" viewBox="0 0 300 640" role="img" aria-label="${escapeHtml(d.genres.map(([g, n]) => g + ' ' + n).join(', '))}">
         ${couches}
         <g class="pique" style="--d:${(dPain + 0.55).toFixed(2)}s"><path d="M150 ${haut + 8}V${haut - 42}" stroke="${NUIT}" stroke-width="8" stroke-linecap="round"/><path class="drapeau" d="M152 ${haut - 43}h84l-13 15l13 15h-84z" fill="#ff3d6e" ${trait}/><path d="M150 ${haut + 8}V${haut - 42}" stroke="#ffe9a8" stroke-width="4" stroke-linecap="round"/><text x="189" y="${haut - 27}" class="dr">bien garni</text></g>
@@ -452,16 +452,16 @@ function storyParite(d, x) {
   }).join('');
   const H = Math.ceil(n / col) * pas, ecart = x.prec && x.prec.films >= 10 ? d.femmes - x.prec.femmes : 0;
   const carte = (t, html, dd) => `<div class="par-carte k" style="--d:${dd}s"><b>${t}</b><span>${html}</span></div>`;
-  return { id: 'parite', tete: '#fff', fond: '#120a1f', duree: 9000, entree: 'volets', resume: `${d.femmes} % de tes films réalisés par des femmes`, html: `
+  return { id: 'parite', tete: '#fff', fond: '#120a1f', duree: 9000, entree: 'volets', resume: `${d.femmes} % des films réalisés par des femmes`, html: `
     <div class="annee-ecran s-parite">
       <div class="annee-bloc" style="top:54px;left:20px;right:20px;color:#fff;display:flex;align-items:flex-end;gap:10px">
         <div class="annee-enorme" style="font-size:80px;color:#39e07a">${anneeCompte(d.femmes, 1.5, '%', 0, 1.5)}</div></div>
-      <div class="annee-bloc annee-titre" style="top:132px;left:20px;right:20px;font-size:21px;color:#fff;line-height:1.1">${anneeMots('de tes films sont réalisés par une femme', 0.3, 0.05)}</div>
+      <div class="annee-bloc annee-titre" style="top:132px;left:20px;right:20px;font-size:21px;color:#fff;line-height:1.1">${anneeMots('des films sont réalisés par une femme', 0.3, 0.05)}</div>
       <svg class="par-points" style="top:192px" viewBox="0 0 260 ${H.toFixed(1)}" width="260" height="${H.toFixed(1)}" aria-hidden="true">${points}</svg>
       <div class="par-cartes" style="top:${Math.round(204 + H)}px">
         ${ecart ? `<div class="par-ecart k" style="--d:3.2s">${ecart > 0 ? '▲ +' : '▼ '}${ecart} points par rapport à ${+d.annee - 1}</div>` : ''}
-        ${carte('premier rôle féminin', `<em class="vert">${d.premierRoleFeminin} %</em> de tes films`, 3.5)}
-        ${N.femmes.n >= 3 && N.hommes.n >= 3 ? carte('ta note', `<em class="vert">${virgule(N.femmes.note)}</em> réalisatrices · <em class="violet">${virgule(N.hommes.note)}</em> réalisateurs`, 3.7) : ''}
+        ${carte('premier rôle féminin', `<em class="vert">${d.premierRoleFeminin} %</em> des films`, 3.5)}
+        ${N.femmes.n >= 3 && N.hommes.n >= 3 ? carte('note moyenne', `<em class="vert">${virgule(N.femmes.note)}</em> réalisatrices · <em class="violet">${virgule(N.hommes.note)}</em> réalisateurs`, 3.7) : ''}
         ${d.realisatricesDecouvertes ? carte('découvertes', `<em class="vert">${d.realisatricesDecouvertes}</em> réalisatrice${anneeS(d.realisatricesDecouvertes)} jamais vue${anneeS(d.realisatricesDecouvertes)} avant`, 3.9) : ''}
       </div>
     </div>` };
@@ -517,11 +517,11 @@ function storyMonde(d) {
       `<text y="${deux ? -7 + k * 10 : -1}" style="font-size:${Math.min(deux ? 9 : 11.5, 105 / Math.max(coupe, p.length - coupe)).toFixed(1)}px" fill="${c}">${escapeHtml(l.trim())}</text>`).join('');
     return `<g transform="translate(${X} ${Y}) rotate(${[-9, 5, -4, 7, -6, 10][i]})"><g class="tampon" style="${anneeSec(fin + 0.4 + i * 0.2)}"><rect x="-44" y="-19" width="88" height="38" rx="${i % 2 ? 19 : 5}" fill="none" stroke="${c}" stroke-width="3"/><rect x="-39" y="-14" width="78" height="28" rx="${i % 2 ? 14 : 3}" fill="none" stroke="${c}" stroke-width="1"/>${nom}<text y="${deux ? 13 : 10}" class="v" fill="${c}">première fois</text></g></g>`;
   }).join('');
-  return { id: 'monde', tete: '#fff', fond: '#0b1a6b', duree: 11500, entree: 'iris', resume: `ton cinéma t'a emmené dans ${d.production.n} pays`, html: `
+  return { id: 'monde', tete: '#fff', fond: '#0b1a6b', duree: 11500, entree: 'iris', resume: `un tour du monde en ${d.production.n} pays`, html: `
     <div class="annee-ecran s-monde">
       <div class="monde-ciel" aria-hidden="true"></div>
       <canvas class="monde-globe" width="600" height="600" aria-hidden="true"></canvas>
-      <div class="monde-titre k" style="--d:.2s">ton cinéma t'a emmené dans</div>
+      <div class="monde-titre k" style="--d:.2s">un tour du monde en</div>
       ${etapes.map((e, i) => `<div class="monde-carte" style="left:${places[i][0]}px;top:${places[i][1]}px;--r:${places[i][2]}deg;${anneeSec(T0 + 0.55 + i * PAS)}">${anneeImg(e.film, 'w342')}<span${e.pays.length > 12 ? ' style="font-size:9px"' : ''}>${escapeHtml(e.pays)}</span></div>`).join('')}
       <div class="monde-n" style="${anneeSec(fin)}"><b>${anneeCompte(d.production.n, fin, '', 0, 0.9)}</b> pays</div>
       <svg class="annee-fond" viewBox="0 0 300 640" style="z-index:5" aria-hidden="true">${tampons}</svg>
@@ -582,7 +582,7 @@ function storyVerdict(d, x) {
   const angle = -80 + 160 * (d.note / 10), ec = x.prec && x.prec.note != null ? d.note - x.prec.note : 0;
   const arc = (a, b, r) => { const p = t => `${(150 + r * Math.sin(t * Math.PI / 180)).toFixed(1)} ${(240 - r * Math.cos(t * Math.PI / 180)).toFixed(1)}`; return `M${p(a)}A${r} ${r} 0 0 1 ${p(b)}`; };
   const reperes = Array.from({ length: 11 }, (_, i) => { const t = (-80 + 16 * i) * Math.PI / 180; return `<path d="M${(150 + 98 * Math.sin(t)).toFixed(1)} ${(240 - 98 * Math.cos(t)).toFixed(1)}L${(150 + 108 * Math.sin(t)).toFixed(1)} ${(240 - 108 * Math.cos(t)).toFixed(1)}" stroke="${NUIT}" stroke-width="3"/><text x="${(150 + 86 * Math.sin(t)).toFixed(1)}" y="${(243 - 86 * Math.cos(t)).toFixed(1)}">${i}</text>`; }).join('');
-  return { id: 'verdict', tete: '#fff', fond: '#ff8a1f', duree: 9000, entree: 'zap', resume: `ta note moyenne : ${virgule(d.note)} sur 10`, html: `
+  return { id: 'verdict', tete: '#fff', fond: '#ff8a1f', duree: 9000, entree: 'zap', resume: `note moyenne : ${virgule(d.note)} sur 10`, html: `
     <div class="annee-ecran s-verdict">
       <div class="annee-bloc" style="top:56px;left:0;right:0;text-align:center;color:#fff"><div class="annee-titre" style="font-size:29px">${anneeMots('l\'applaudimètre', 0.2)}</div></div>
       <svg class="annee-fond" viewBox="0 0 300 640" aria-hidden="true">
@@ -600,7 +600,7 @@ function storyFilmAnnee(d) {
   const f = d.top[0];
   if (!f) return null;
   const titre = displayTitle(f.id, f.title), Y = d.annee;
-  return { id: 'film', tete: '#fff', fond: '#120a1f', duree: 10000, entree: 'iris', resume: `ton film de l'année : ${titre}`, html: `
+  return { id: 'film', tete: '#fff', fond: '#120a1f', duree: 10000, entree: 'iris', resume: `le film de l'année : ${titre}`, html: `
     <div class="annee-ecran s-film">
       ${anneeDecor(f, 'film-decor')}
       <div class="film-faisceau g"></div><div class="film-faisceau dr"></div>
@@ -608,15 +608,15 @@ function storyFilmAnnee(d) {
         <circle cx="150" cy="248" r="146" fill="#7b2ff7"/>
         <polygon class="tourne-lent" style="transform-origin:150px 248px" points="${anneeEtoile(150, 248, 158, 112, 22)}" fill="#f6ff3a"/>
         <polygon class="tourne-lent" style="transform-origin:150px 248px;animation-direction:reverse;animation-duration:28s" points="${anneeEtoile(150, 248, 136, 102, 22, .14)}" fill="#ff8a1f"/></svg>
-      <div class="film-attente">et ton film de l'année est…</div>
+      <div class="film-attente">et le film de l'année est…</div>
       <div class="film-enveloppe" aria-hidden="true"><i class="dos"></i><i class="devant"></i><i class="rabat"></i><b>♥</b></div>
       <div class="film-affiche">${anneeImg(f, 'w500')}<i></i></div>
       ${anneeConfettis(150, 250, 3.05, 56, 1.35)}
       <div class="annee-bloc film-texte">
-        <div class="annee-petit k" style="--d:3.3s;color:#f6ff3a">ton film de l'année</div>
+        <div class="annee-petit k" style="--d:3.3s;color:#f6ff3a">le film de l'année</div>
         <div class="annee-titre" style="font-size:${titre.length > 26 ? 25 : 33}px;line-height:1">${anneeMots(titre, 3.4, 0.12)}</div>
         ${f.director ? `<div class="annee-petit k" style="--d:3.9s;margin-top:7px">${escapeHtml(f.director)}</div>` : ''}
-        ${f.user.favorite ? `<div class="k" style="--d:4.2s"><span class="annee-coeur film-coeur">♥ ${d.coeurs === 1 ? `ton seul coup de cœur de ${Y}` : `un de tes ${d.coeurs} coups de cœur`}</span></div>` : ''}
+        ${f.user.favorite ? `<div class="k" style="--d:4.2s"><span class="annee-coeur film-coeur">♥ ${d.coeurs === 1 ? `le seul coup de cœur de ${Y}` : `un des ${d.coeurs} coups de cœur`}</span></div>` : ''}
       </div>
     </div>` };
 }
@@ -628,10 +628,10 @@ function storyCarte(d, x) {
   const p = (i, r) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [r * Math.cos(a), r * Math.sin(a)]; };
   const poly = r => x.traits.map((_, i) => p(i, r).map(v => v.toFixed(1)).join(',')).join(' ');
   const forme = x.traits.map(([, v], i) => p(i, 12 + 50 * v / 100).map(k => k.toFixed(1)).join(',')).join(' ');
-  return { id: 'carte', tete: '#fff', fond: '#1a0b2e', duree: 10000, entree: 'zap', resume: `ta carte de l'année : ${nom}, ${phrase}`, html: `
+  return { id: 'carte', tete: '#fff', fond: '#1a0b2e', duree: 10000, entree: 'zap', resume: `la carte de l'année : ${nom}, ${phrase}`, html: `
     <div class="annee-ecran s-carte">
       <div class="carte-halo" aria-hidden="true"></div>
-      <div class="annee-bloc" style="top:58px;left:0;right:0;text-align:center;color:#fff"><div class="annee-titre" style="font-size:24px">${anneeMots('ta carte de l\'année', 0.1)}</div></div>
+      <div class="annee-bloc" style="top:58px;left:0;right:0;text-align:center;color:#fff"><div class="annee-titre" style="font-size:24px">${anneeMots('la carte de l\'année', 0.1)}</div></div>
       <div class="carte-scene"><div class="carte-vol"><div class="carte-holo">
         <div class="carte-face">
           <div class="carte-tete"><span>*films</span><span>série ${d.annee}</span></div>
@@ -670,8 +670,8 @@ function storyRecap(d, x) {
   const tuile = (cls, dd, html) => `<div class="tuile ${cls}" style="${anneeSec(dd)}">${html}</div>`;
   return { id: 'recap', tete: '#fff', fond: '#120a1f', duree: 0, entree: 'volets', resume: `récapitulatif de ${Y}`, html: `
     <div class="annee-ecran s-recap">
-      ${anneeRuban(`${Y} ✦ *films ✦ ton année en films`, 'r-rose', 'top:300px;--r:-32deg;opacity:.35;z-index:0')}
-      ${anneeRuban(`${Y} ✦ *films ✦ ton année en films`, 'r-vert', 'top:330px;--r:28deg;opacity:.35;z-index:0')}
+      ${anneeRuban(`${Y} ✦ *films ✦ l'année en films`, 'r-rose', 'top:300px;--r:-32deg;opacity:.35;z-index:0')}
+      ${anneeRuban(`${Y} ✦ *films ✦ l'année en films`, 'r-vert', 'top:330px;--r:28deg;opacity:.35;z-index:0')}
       <div class="recap-grille">
         ${tuile('t-film', 0.2, `${anneeImg(top, 'w342')}<span>film de l'année</span>`)}
         ${tuile('t-films', 0.35, `<b>${anneeCompte(d.films, 0.6)}</b>film${anneeS(d.films)}`)}

@@ -31,8 +31,8 @@ test('X3 : étiquettes lisibles sur une affiche claire comme sombre', () => {
   // pas : sur une affiche blanche, 2,1:1 et 3:1 (transparence choisie le 2026-11-24)
   const dernier = (sel, motif) => [...regle(sel).matchAll(motif)].map(m => m[1]).pop() || '';
   for (const sel of ['.card .rating-badge', '.card.to-watch .a-voir-badge', '.tmdb-in-collec']) {
-    const [r, v, b, a] = (dernier(sel, /\bbackground:\s*rgba\(([^)]+)\)/g)).split(',').map(Number);
-    const texte = dernier(sel, /(?<![\w-])color:\s*(#[0-9a-f]{6})/gi);
+    const [r, v, b, a] = (dernier(sel, /\bbackground:\s*rgba?\(([^)]+)\)/g)).split(/[\s,/]+/).map(Number);
+    const texte = dernier(sel, /(?<![\w-])color:\s*(#[0-9a-f]{3,6})/gi).replace(/^#(\w)(\w)(\w)$/, '#$1$1$2$2$3$3');
     assert.ok(a && texte, sel + ' : fond ou couleur introuvable');
     for (const fond of [BLANC, NOIR]) {
       const c = contraste(rvb(texte), voile([r, v, b], a, fond));
@@ -41,9 +41,9 @@ test('X3 : étiquettes lisibles sur une affiche claire comme sombre', () => {
   }
 });
 
-test('X4 : texte foncé sur l\'orange du filtre ❤ et le rouge de « supprimer »', () => {
+test('X4 : texte foncé sur le blanc du filtre ❤ et le rouge de « supprimer »', () => {
   for (const sel of ['.rating-chip.fav.active', '.edit-delete:hover']) {
-    assert.match(regle(sel), /color:\s*var\(--bg\)/, sel + ' : texte blanc sur fond vif (2,8 à 3,1:1)');
+    assert.match(regle(sel), /color:\s*(var\(--(bg|sur)\)|#0a0910)/, sel + ' : texte clair sur fond clair ou vif');
   }
 });
 

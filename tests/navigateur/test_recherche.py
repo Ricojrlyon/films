@@ -33,6 +33,7 @@ class Recherche(Banc):
         self.decouvrir()
         self.attendre(lambda: self.titres() == ['Dune deux', 'Un autre film'] or self.titres() == ['Un autre film', 'Dune deux'])
         self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher dans « à lyon »')
+        self.chercher()
         self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: self.titres() == ['Dune deux'])
         self.assertEqual(self.titres(), ['Dune deux'], 'résultats hors du programme de Lyon')
@@ -49,6 +50,7 @@ class Recherche(Banc):
         self.page.click('.pastille[data-cat="now_playing"]')
         self.attendre(lambda: len(self.titres()) > 5)
         self.assertEqual(self.page.get_attribute('#discover-search', 'aria-label'), 'chercher dans « au cinéma »')
+        self.chercher()
         self.page.fill('#discover-search', 'affiche 7')
         self.attendre(lambda: self.titres() == ['À l’affiche 7'])
         self.assertEqual(self.titres(), ['À l’affiche 7'])
@@ -76,6 +78,7 @@ class Recherche(Banc):
         self.ouvrir()
         self.decouvrir()
         self.attendre(lambda: len(self.titres()) == 2)
+        self.chercher()
         self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: self.titres() == ['Dune deux'])
         self.tout()
@@ -126,7 +129,7 @@ class FiltresDeTout(Banc):
     # Mêmes filtres que les autres catégories, à part (2026-11-13). Résultats simulés « dune 1 » à
     # « dune 10 » : genre 878 pour les impairs, 18 pour les pairs ; sortis en
     # 1975, 1980… 2020 ; le plus populaire est « dune 8 », le mieux noté « dune 10 ».
-    def chercher(self):
+    def chercher_dune(self):
         self.ouvrir()
         self.tout()
         self.page.fill('#discover-search', 'dune')
@@ -143,6 +146,7 @@ class FiltresDeTout(Banc):
         self.decouvrir()
         self.page.click('.pastille[data-cat="trending"]')
         self.attendre(lambda: self.js('document.querySelectorAll("#discover-genre option").length') > 1)
+        self.chercher()
         self.page.select_option('#discover-genre', '18')
         self.page.select_option('#discover-sort', 'vote_average.desc')
         self.tout()
@@ -160,7 +164,7 @@ class FiltresDeTout(Banc):
         self.assertTrue(self.js(cachee))
 
     def test_genre_periode_et_tri_sur_la_recherche(self):
-        self.chercher()
+        self.chercher_dune()
         self.choisir('genre', '878', ['dune 1', 'dune 3', 'dune 5', 'dune 7', 'dune 9'])
         self.choisir('decade', '1990', ['dune 5'])
         self.choisir('genre', '', ['dune 4', 'dune 5'])
@@ -178,7 +182,7 @@ class FiltresDeTout(Banc):
         profils = {'movie-%d' % (5001 + i): {'k': [], 'g': [], 'd': [], 'c': [], 'f': 0, 'v': 0, 'p': ['KR'] if i % 2 == 0 else ['FR'],
                                              't': 4102444800000} for i in range(10)}
         self.ctx.add_init_script('localStorage.setItem("films_reco_profiles_v1", %s)' % json.dumps(json.dumps(profils)))
-        self.chercher()
+        self.chercher_dune()
         self.choisir('country', 'KR', ['dune 1', 'dune 3', 'dune 5', 'dune 7', 'dune 9'])
 
     def test_sans_recherche_les_filtres_parcourent_le_catalogue(self):
@@ -194,7 +198,7 @@ class FiltresDeTout(Banc):
         self.assertTrue(self.js('!!document.querySelector("#grid .mode-emploi")'))
 
     def test_masquer_ma_collec_propre_a_tout(self):
-        self.chercher()
+        self.chercher_dune()
         actif = 'document.getElementById("discover-hide-collection").classList.contains("active")'
         self.page.click('#discover-hide-collection')
         self.assertTrue(self.js(actif))

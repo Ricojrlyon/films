@@ -1,6 +1,7 @@
 # « chercher », la loupe du menu (2026-12-27, comme sur *nocturne) : elle
-# épingle la recherche et les filtres de la page en haut de l'écran. Sur
-# téléphone, ils sont cachés sans elle, et un rappel dit ce qui est resté actif.
+# épingle la recherche et les filtres de la page en haut de l'écran. Ils sont
+# cachés sans elle (sur ordinateur aussi depuis le 2026-12-31), et un rappel
+# dit ce qui est resté actif.
 import unittest
 from banc import Banc
 
@@ -45,13 +46,15 @@ class Loupe(Banc):
             self.assertIsNone(self.js(BARRE), vue)
             self.loupe()
             b = self.js(BARRE)
-            self.assertEqual((b['haut'], b['large'], b['touche']), (0, 375, True), (vue, b))
+            # Tout en haut de l'écran : d'un bord à l'autre sur téléphone, décollée sur ordinateur
+            self.assertTrue(b['touche'] and (b['haut'], b['large']) == (0, 375) if self.largeur <= 760 else b['touche'] and 0 <= b['haut'] <= 20, (vue, b))
+            haut = b['haut']
             self.assertEqual(self.curseur(), champ, vue)
             self.assertEqual(self.js('[document.getElementById("chercher").getAttribute("aria-expanded"), [...document.querySelectorAll(".tab.active")].map(t => t.id)]'), ['true', ['chercher']])
             # Elle reste là pendant le défilement
             self.js(ALLER % 900)
             self.page.wait_for_timeout(150)
-            self.assertEqual(self.js(BARRE)['haut'], 0, vue)
+            self.assertEqual(self.js(BARRE)['haut'], haut, vue)
             self.loupe()
             self.assertIsNone(self.js(BARRE), vue)
             self.assertFalse(self.ouverte())
@@ -267,28 +270,8 @@ class Loupe(Banc):
         self.assertEqual((self.ouverte(), self.curseur()), (False, 'chercher'))
 
 
-class LoupeOrdinateur(Banc):
+class LoupeOrdinateur(Loupe):
     largeur = 1280
-
-    def test_barre_a_sa_place_epinglee_par_la_loupe(self):
-        self.ouvrir()
-        for vue in ('vu', 'discover'):
-            self.page.click('.tab[data-view="%s"]' % vue)
-            # Visible sans la loupe (une fois passé le fondu d'une page à l'autre)
-            self.assertTrue(self.attendre(lambda: (self.js(BARRE) or {}).get('touche'), 5), vue)
-            self.js(ALLER % 1200)
-            self.page.wait_for_timeout(200)
-            self.assertLess(self.js(BARRE)['haut'], 0, vue)
-            y = self.js('scrollY')
-            self.page.click('#chercher')
-            b = self.js(BARRE)
-            self.assertTrue(0 <= b['haut'] <= 20 and b['touche'], (vue, b))
-            self.assertEqual(self.js('document.activeElement === champRecherche()'), True)
-            self.assertAlmostEqual(self.js('scrollY'), y, delta=2)
-            self.page.click('#chercher')
-            self.page.wait_for_timeout(300)
-            self.assertLess(self.js(BARRE)['haut'], 0, vue)
-            self.assertAlmostEqual(self.js('scrollY'), y, delta=2)
 
 
 if __name__ == '__main__':

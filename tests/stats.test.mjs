@@ -38,13 +38,13 @@ test('P2 : répartition des notes de chaque côté (1★ … 5★, ❤)', () => 
   assert.deepEqual([...n.hommes.repartition], [1, 0, 0, 0, 0, 2]);
 });
 
-// « ton année en films » : chiffres d'une année de visionnage
+// « l'année en films » : chiffres d'une année de visionnage
 const vu = (o) => ({ user: { statut: 'vu', rating: o.note || null, favorite: o.note === 6, date_vue: o.date },
   title: o.titre, year: o.annee, runtime: o.duree || 0, genres: o.genres || [], country: o.pays || '',
   director: o.real || '', director_genders: o.genres_real || [], cast: o.cast || [], cast_genders: o.cast_genders || [],
   director_countries: o.nes || [], tmdb_rating: o.tmdb || 0, poster: o.affiche || null, id: 'movie-' + o.titre });
 
-test('A1 : ton année en films, les chiffres de l\'année', () => {
+test('A1 : l\'année en films, les chiffres de l\'année', () => {
   const { ctx } = chargerApp();
   const vus = [
     vu({ titre: 'Ancien', date: '2025-03', annee: 1990, pays: 'France', real: 'R1', genres_real: [2], nes: ['France'] }),
@@ -136,7 +136,7 @@ test('M7.3 : une ligne de graphe en barres n\'est dessinée qu\'à un endroit', 
   assert.equal(lire('FILMS_APP_JS', 'app.js').match(/class="bar-track"/g).length, 1);
 });
 
-test('M7.3 : le bilan et « ton année en films » donnent le même mois à égalité', () => {
+test('M7.3 : le bilan et « l\'année en films » donnent le même mois à égalité', () => {
   const { ctx, app } = chargerApp();
   const vus = ['2025-05', '2025-05', '2025-02', '2025-02'].map((date, i) => vu({ titre: 'F' + i, date, annee: 2025, note: 3 }));
   app.state.films = vus;
@@ -149,7 +149,7 @@ test('M7.3 : le bilan et « ton année en films » donnent le même mois à éga
   assert.match(cases['year-review'].innerHTML, /mois le plus chargé<\/span><span class="yr-fact-value">février · 2 films/);
 });
 
-// ---- Les écrans de « ton année en films » (annee.js)
+// ---- Les écrans de « l'année en films » (annee.js)
 const ECRANS = ['ouverture', 'films', 'heures', 'temps', 'salle', 'mois', 'tableau', 'genres', 'parite', 'monde', 'verdict', 'film', 'carte', 'recap'];
 const ecransDe = (ctx, films, Y) => {
   const d = ctx.donneesAnnee(films, Y);

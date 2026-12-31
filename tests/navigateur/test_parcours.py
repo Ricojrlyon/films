@@ -44,6 +44,7 @@ class Parcours(Banc):
     def test_recherche_dans_la_collection(self):
         self.ouvrir()
         titre = self.js('state.films.find(f => f.user?.statut === "a_voir").title')
+        self.chercher()
         self.page.fill('#search', titre.upper() + ' ')  # majuscules, espace finale du clavier de téléphone
         self.page.wait_for_timeout(500)
         self.assertIn(titre, self.titres())

@@ -54,11 +54,11 @@ class MenuPetitTelephone(Banc):
         self.verifier_place('vus, plus bas')
 
     def test_menu_de_verre(self):
-        # Comme sur *nocturne et *musique (2026-12-27) : à moitié transparent, flou, sans ombre
+        # Transparent, flou, sans ombre (demandé le 2026-12-26) ; sur téléphone, moins de flou à calculer
         self.ouvrir()
         ombres, fond, flou = self.js('''(() => { const s = q => getComputedStyle(document.querySelector(q));
           return [["#status-tabs", "#status-tabs .tab.active"].map(q => s(q).boxShadow), s("#status-tabs").backgroundColor, s("#status-tabs").backdropFilter]; })()''')
-        self.assertEqual((ombres, fond, flou), (['none', 'none'], 'rgba(16, 23, 28, 0.5)', 'blur(7px)'))
+        self.assertEqual((ombres, fond, flou), (['none', 'none'], *(('rgba(38, 33, 52, 0.62)', 'blur(8px)') if self.largeur <= 760 else ('rgba(255, 255, 255, 0.12)', 'blur(24px) saturate(1.9)'))))
 
 
 class Menu(MenuPetitTelephone):
@@ -86,7 +86,7 @@ class Menu(MenuPetitTelephone):
         self.verifier_place('stats')
         # Une seule icône allumée, celle des stats
         self.assertEqual(self.js(ACTIFS), ['stats'])
-        self.assertEqual(self.js('getComputedStyle(document.querySelector("#status-tabs .tab.active")).backgroundColor'), 'rgb(200, 255, 58)')
+        self.assertIn('linear-gradient', self.js('getComputedStyle(document.querySelector("#status-tabs .tab.active")).backgroundImage'))
         self.attendre(lambda: self.js(PRESSES) == ['stats'], 3)
         self.assertEqual(self.js(PRESSES), ['stats'], 'lecteurs d\'écran')
         self.js(ALLER % 2000)

@@ -30,6 +30,7 @@ class Ecrans(Banc):
         self.decouvrir()
         self.regle('now_playing', ms=2500)
         self.page.click('.pastille[data-cat="now_playing"]')
+        self.chercher()
         self.page.fill('#discover-search', 'affiche 3')
         self.page.wait_for_timeout(3500)
         self.attendre(lambda: self.titres(), 5)  # un ordinateur chargé affiche plus tard
@@ -41,6 +42,7 @@ class Ecrans(Banc):
         self.decouvrir()
         self.regle('now_playing', ms=2500)
         self.page.click('.pastille[data-cat="now_playing"]')
+        self.chercher()
         self.page.fill('#discover-search', 'affiche 3')
         self.page.wait_for_timeout(500)
         self.page.click('.pastille[data-cat="trending"]')

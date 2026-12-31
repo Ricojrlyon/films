@@ -175,13 +175,13 @@ async function loadFilms() {
 
 // Pourquoi les films ne se chargent pas, et quoi faire
 function messageChargement(e) {
-  if (navigator.onLine === false) return 'pas de connexion internet : vérifie ton réseau, puis recharge la page';
+  if (navigator.onLine === false) return 'pas de connexion internet : vérifier le réseau, puis recharger la page';
   const m = String((e && e.message) || e || '');
-  if (/^HTTP /.test(m)) return 'github, qui héberge le site, ne répond pas bien : recharge la page dans quelques minutes';
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'le site ne répond pas : vérifie ta connexion, puis recharge la page';
+  if (/^HTTP /.test(m)) return 'github, qui héberge le site, ne répond pas bien : recharger la page dans quelques minutes';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'le site ne répond pas : vérifier la connexion, puis recharger la page';
   console.error(e);
-  if (e && e.name === 'SyntaxError') return 'la liste des films est arrivée incomplète : recharge la page';
-  return 'quelque chose s\'est mal passé : recharge la page';
+  if (e && e.name === 'SyntaxError') return 'la liste des films est arrivée incomplète : recharger la page';
+  return 'quelque chose s\'est mal passé : recharger la page';
 }
 
 // ============================================================
@@ -648,8 +648,8 @@ function setView(view) {
 // « CHERCHER » : la loupe du menu (2026-12-27, comme sur *nocturne)
 // ============================================================
 // Elle épingle en haut de l'écran la recherche et les filtres de la page
-// (#recherche ; body.recherche-ouverte, style.css). Sur téléphone, ils sont
-// cachés sans elle. C'est une étape de l'historique : « précédent » la referme.
+// (#recherche ; body.recherche-ouverte, style.css), cachés sans elle. C'est
+// une étape de l'historique : « précédent » la referme.
 const telephone = () => matchMedia('(max-width: 760px)').matches; // comme style.css
 const rechercheOuverte = () => document.body.classList.contains('recherche-ouverte');
 const champRecherche = () => document.getElementById(state.view === 'discover' ? 'discover-search' : 'search');
@@ -665,7 +665,7 @@ function basculerRecherche(oui) {
   majMenu();
   window.scrollBy(0, grille.getBoundingClientRect().top - avant);
   if (!oui) navY = window.scrollY; // la place à retrouver est celle d'une recherche fermée
-  else if (telephone()) {
+  else {
     // Une liste devenue courte ne doit pas faire remonter la page
     const page = document.getElementById('collection-page');
     page.style.minHeight = Math.ceil(ecartResultats() + window.innerHeight - page.getBoundingClientRect().top + 120) + 'px'; // et la place du rappel
@@ -673,11 +673,11 @@ function basculerRecherche(oui) {
 }
 
 // De combien défiler pour que la liste commence juste sous la barre épinglée
-// (sur téléphone : les catégories de Découvrir d'abord, sans compter « + filtres »)
+// (dans Découvrir : ses catégories d'abord ; sans compter « + filtres »)
 function ecartResultats() {
   const liste = document.getElementById('results-header').style.display ? 'grid' : 'results-header';
-  const debut = document.getElementById(telephone() && state.view === 'discover' ? 'discover-categories' : liste);
-  const barre = telephone() ? champRecherche().closest('.filter-bar') : document.getElementById('recherche');
+  const debut = document.getElementById(state.view === 'discover' ? 'discover-categories' : liste);
+  const barre = champRecherche().closest('.filter-bar');
   return debut.getBoundingClientRect().top - barre.getBoundingClientRect().bottom - 28;
 }
 // Autre texte ou autre filtre, loin dans la liste : revenir au début de la nouvelle
@@ -691,8 +691,9 @@ function ouvrirRecherche() {
     // « Précédent » refermera la recherche là où l'on est, sans que le navigateur défile
     try { history.scrollRestoration = 'manual'; } catch { /* vieux navigateur */ }
     basculerRecherche(true);
-    // Haut de page sur téléphone : la liste monte sous la barre, le clavier prend le bas
-    if (telephone()) window.scrollBy(0, Math.max(0, ecartResultats()));
+    // Haut de page : la liste monte sous la barre (sur téléphone d'un coup, le clavier prend le bas)
+    const doux = !telephone() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollBy({ top: Math.max(0, ecartResultats()), behavior: doux ? 'smooth' : 'instant' });
     navLater('open');
   }
   champRecherche().focus({ preventScroll: true });
@@ -740,8 +741,8 @@ function reglagesActifs() {
   }
   return liste;
 }
-// Recherche fermée, le rappel de ce qui réduit la liste (téléphone), et leur
-// nombre sur la loupe, partout
+// Recherche fermée, le rappel de ce qui réduit la liste, et leur nombre sur
+// la loupe
 function majRappel() {
   const actifs = reglagesActifs();
   document.getElementById('rappel').replaceChildren(...actifs.map(([texte, enlever]) => {
@@ -919,7 +920,7 @@ async function fetchAndRenderDiscover(category) {
   if (vide) {
     renderTmdbGrid([]);
     document.getElementById('empty').style.display = 'none';
-    grid.innerHTML = '<div class="mode-emploi">tape au moins deux lettres : un titre de film ou de série, un nom de réal ou d’acteur·ice. une année à la fin précise la recherche (ex. « play 2019 »). sans recherche, les filtres parcourent tous les films.</div>';
+    grid.innerHTML = '<div class="mode-emploi">taper au moins deux lettres : un titre de film ou de série, un nom de réal ou d’acteur·ice. une année à la fin précise la recherche (ex. « play 2019 »). sans recherche, les filtres parcourent tous les films.</div>';
     return;
   }
 
@@ -941,7 +942,7 @@ async function fetchAndRenderDiscover(category) {
     const results = await lireCategorie(category, (fait, total) => {
       // Progression seulement sur l'écran de chargement de cette liste
       const el = document.getElementById('discover-progress');
-      if (el && cacheKey === discoverCacheKey(state.discoverCategory)) el.textContent = 'classement selon tes goûts : ' + fait + ' / ' + total;
+      if (el && cacheKey === discoverCacheKey(state.discoverCategory)) el.textContent = 'classement par affinité : ' + fait + ' / ' + total;
     });
     if (perimee()) return;
     renderTmdbGrid(results);
@@ -1224,7 +1225,7 @@ async function openPerson(name, role, ctxFilmId, tab) {
   // Clavier : la sélection va au bouton « ← retour » (la fiche d'où l'on vient a disparu)
   if (entree) document.getElementById('person-back').focus({ preventScroll: true });
   document.getElementById('person-id').innerHTML = `
-    <div><h2 class="person-name" data-t="${escapeHtml(name)}">${escapeHtml(name)}</h2>
+    <div><h2 class="person-name">${escapeHtml(name)}</h2>
     <div class="person-meta">chargement de la filmographie…</div></div>`;
   document.getElementById('person-tabs').innerHTML = '';
   document.getElementById('person-progress').innerHTML = '';
@@ -1238,7 +1239,7 @@ async function openPerson(name, role, ctxFilmId, tab) {
   // Un autre nom a pu être cliqué, ou une autre vue choisie, pendant les requêtes
   if (seq !== personSeq || state.view !== 'person') return;
   if (!d) {
-    document.querySelector('#person-id .person-meta').textContent = 'filmographie introuvable (tmdb ne répond pas, réessaie plus tard)';
+    document.querySelector('#person-id .person-meta').textContent = 'filmographie introuvable (tmdb ne répond pas, réessayer plus tard)';
     document.getElementById('result-count').textContent = '0';
     return;
   }
@@ -1261,7 +1262,7 @@ function renderPersonHeader() {
   document.getElementById('person-id').innerHTML = `
     <div class="person-photo" ${photo ? `style="background-image:url(${photo})"` : ''}></div>
     <div>
-      <h2 class="person-name" data-t="${escapeHtml(P.nom)}">${escapeHtml(P.nom)}</h2>
+      <h2 class="person-name">${escapeHtml(P.nom)}</h2>
       <div class="person-meta">${infos.join(' · ')}${infos.length ? ' · ' : ''}<a href="${tmdb}" target="_blank" rel="noopener">tmdb ↗</a></div>
     </div>`;
   const onglets = [['real', 'réalisation'], ['jeu', 'interprétation']].filter(([k]) => P[k].length);
@@ -1710,12 +1711,12 @@ function erreurClaire(message) { return Object.assign(new Error(message), { clai
 // TMDB n'a pas répondu (sans statut) ou a refusé : ce qui se passe et quoi
 // faire, jamais le texte du navigateur (« Failed to fetch »)
 function erreurTmdb(statut) {
-  return erreurClaire(!statut && navigator.onLine === false ? 'pas de connexion internet : vérifie ton réseau, puis réessaie'
-    : !statut ? 'tmdb, le catalogue de films, ne répond pas : vérifie ta connexion, ou réessaie dans quelques minutes'
+  return erreurClaire(!statut && navigator.onLine === false ? 'pas de connexion internet : vérifier le réseau, puis réessayer'
+    : !statut ? 'tmdb, le catalogue de films, ne répond pas : vérifier la connexion, ou réessayer dans quelques minutes'
     : statut === 404 ? 'cette fiche n\'existe plus sur tmdb, le catalogue de films'
-    : statut === 429 ? 'trop de demandes à la fois à tmdb : attends une minute, puis réessaie'
-    : statut < 500 ? 'tmdb, le catalogue de films, refuse la demande : réessaie plus tard'
-    : 'tmdb, le catalogue de films, est en panne : réessaie dans quelques minutes');
+    : statut === 429 ? 'trop de demandes à la fois à tmdb : attendre une minute, puis réessayer'
+    : statut < 500 ? 'tmdb, le catalogue de films, refuse la demande : réessayer plus tard'
+    : 'tmdb, le catalogue de films, est en panne : réessayer dans quelques minutes');
 }
 // Le même message, à la place des films
 function grilleErreur(e) {
@@ -1843,7 +1844,7 @@ function recoCriteria(prof) {
 }
 
 // Mesures de ressemblance entre deux profils, communes à la Reco et au tri
-// « selon tes goûts » : mots-clés (cosinus) et genres (Jaccard) pondérés par
+// « par affinité » : mots-clés (cosinus) et genres (Jaccard) pondérés par
 // leur rareté parmi les profils donnés (partager « mecha » en dit plus long que
 // partager « based on novel or book »), équipe (même réal = 1, sinon acteurs
 // en commun). n : nombre de films sur lequel compter la rareté (par défaut,
@@ -1959,7 +1960,7 @@ async function buildRecoPool(sources, onProgress) {
     .sort((a, b) => b.reco_w - a.reco_w);
 }
 
-// « à lyon », tri « selon tes goûts » (par défaut). Chaque film reçoit une
+// « à lyon », tri « par affinité » (par défaut). Chaque film reçoit une
 // note d'affinité avec les films aimés (vus, 4★ et plus) :
 //  · ressemblance (40 %) : comme la Reco, mots-clés pondérés par leur
 //    rareté, genres, même réal ou acteurs communs ; moyenne des 5 films
@@ -2088,10 +2089,10 @@ function etiquetteLyon() {
 }
 
 // Catégorie « à lyon » : les films qui passent encore cette semaine, avec les
-// filtres genre et pays et les tris du menu (« selon tes goûts » par défaut)
+// filtres genre et pays et les tris du menu (« par affinité » par défaut)
 async function parcourirLyon(filters, count, onProgress) {
   await chargerLyon();
-  if (!lyon) throw erreurClaire('le programme des cinémas n\'est pas arrivé : recharge la page dans quelques minutes');
+  if (!lyon) throw erreurClaire('le programme des cinémas n\'est pas arrivé : recharger la page dans quelques minutes');
   const items = lyon.films.filter(f => f.tmdb && aLyon('movie-' + f.tmdb)).map(f => ({
     id: f.tmdb, media_type: 'movie', title: f.titre_tmdb || f.titre, original_title: f.original_title,
     name: f.titre, // titre d'AlloCiné, cherché lui aussi
@@ -2176,7 +2177,7 @@ async function fetchAndRenderReco(forceRefresh = false) {
 
   const { sources, criteria } = pickRecoSources();
   if (sources.length === 0) {
-    ctxEl.innerHTML = "pas encore assez de films notés pour recommander. <strong>note quelques films d'abord</strong>.";
+    ctxEl.innerHTML = "pas encore assez de films notés pour recommander. <strong>il faut d'abord noter quelques films</strong>.";
     grid.innerHTML = '';
     countEl.textContent = '0';
     return;
@@ -2203,7 +2204,7 @@ async function fetchAndRenderReco(forceRefresh = false) {
 
   if (!pool || forceRefresh || pool.length === 0) {
     document.getElementById('empty').style.display = 'none';
-    grid.innerHTML = '<div style="grid-column: 1/-1; min-height: 100vh; text-align: center; padding: 40px; color: var(--ink-mute); font-style: italic;">analyse de tes goûts… (' + sources.length + ' films à croiser)<br><span id="reco-progress"></span></div>';
+    grid.innerHTML = '<div style="grid-column: 1/-1; min-height: 100vh; text-align: center; padding: 40px; color: var(--ink-mute); font-style: italic;">analyse des films aimés… (' + sources.length + ' films à croiser)<br><span id="reco-progress"></span></div>';
     countEl.textContent = '…';
     refreshBtn.disabled = true;
     try {
@@ -2296,7 +2297,7 @@ function openModal(f, opts) {
         + '<span class="rating-heart">❤</span>';
     return `
       <div class="rating-cell">
-        <div class="rating-cell-label">ta note</div>
+        <div class="rating-cell-label">note</div>
         <div class="rating-cell-stars-big">${visual}</div>
         <div class="rating-cell-footnote">${formatOutOf10(rating)}<span class="denominator"> / 10</span>${fav ? '<span class="denominator"> · coup de cœur</span>' : ''}</div>
       </div>`;
@@ -2400,12 +2401,12 @@ function openModal(f, opts) {
             </div>
             <div class="edit-form-actions">
               <button class="edit-save" id="tmdb-add-save">enregistrer</button>
-              <button class="ghost" id="tmdb-add-cancel" style="padding: 10px 16px; border-radius: var(--radius); font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; cursor: pointer; border: 1px solid var(--rule-strong); background: transparent; color: var(--ink-soft);">annuler</button>
+              <button class="ghost" id="tmdb-add-cancel" style="padding: 10px 16px; border-radius: var(--radius); font-family: var(--fm), monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; cursor: pointer; border: 1px solid var(--rule-strong); background: transparent; color: var(--ink-soft);">annuler</button>
             </div>
           </div>
         </div>`;
     } else {
-      actionsHtml = `<div style="margin-top: 24px; padding: 16px; background: var(--bg-elev); border-radius: var(--radius); text-align: center; font-size: 13px; color: var(--ink-mute); font-style: italic;">active le mode édition (${cadenasSvg(false, true)}) pour ajouter ce film à ta collection.</div>`;
+      actionsHtml = `<div style="margin-top: 24px; padding: 16px; background: var(--bg-elev); border-radius: var(--radius); text-align: center; font-size: 13px; color: var(--ink-mute); font-style: italic;">activer le mode édition (${cadenasSvg(false, true)}) pour ajouter ce film à la collection.</div>`;
     }
   }
 
@@ -2416,7 +2417,7 @@ function openModal(f, opts) {
     <div class="modal-head">
       <div class="modal-poster ${f.poster ? '' : 'empty'}" ${f.poster ? `style="background-image:url(${safeUrl(tmdbResize(f.poster, 'w342'))})"` : ''}>${f.poster ? '' : "pas d'affiche"}</div>
       <div class="modal-head-meta">
-        <h2 class="modal-title" id="modal-title" data-t="${escapeHtml(displayTitle(f.id, f.title) || 'sans titre')}">${escapeHtml(displayTitle(f.id, f.title) || 'sans titre')}</h2>
+        <h2 class="modal-title" id="modal-title">${escapeHtml(displayTitle(f.id, f.title) || 'sans titre')}</h2>
         ${f.director ? `<div class="modal-director">par ${f.director.split(',').map(n => nameLink(n.trim(), 'real')).filter(Boolean).join(', ')}</div>` : ''}
         <div class="modal-meta-line">${metaParts.map(escapeHtml).join(' · ')}</div>
       </div>
@@ -2531,7 +2532,7 @@ async function addTmdbFilmToCollection(film, statut, userData) {
   // Duplicate protection
   const existing = state.films.find(f => f.id === film.id);
   if (existing) {
-    showToast('ce film est déjà dans ta collection', 'error');
+    showToast('ce film est déjà dans la collection', 'error');
     closeModal();
     // Open the local fiche so user can edit it
     setTimeout(() => openModal(existing), 100);
@@ -2787,19 +2788,15 @@ function renderStats() {
     : 0;
   const nbReals = films => new Set(films.flatMap(realsDe)).size;
 
-  // Haut de la page : nombre de films vus, et bandeau qui défile (le même
-  // texte répété : il boucle sans à-coup en glissant du quart de sa longueur)
-  const plusAncien = [...perYear.keys()].filter(y => y.startsWith('avant ')).sort()[0];
-  document.getElementById('stats-hero-nombre').textContent = vus.length;
-  document.getElementById('stats-hero-sous').textContent = `film${vus.length > 1 ? 's' : ''} vus${plusAncien ? ' · depuis ' + plusAncien : ''}`;
+  // Haut de la page : les bannières qui défilent (le même texte répété : il
+  // boucle sans à-coup en glissant du quart de sa longueur)
   const genreTete = compter(vus.flatMap(f => f.genres || []))[0];
   const heures = tout.heures.toLocaleString('fr-FR');
   const morceaux = [`${vus.length} films vus`, `${heures} heures`, `${virgule(tout.note || 0)} / 10`,
     `${tout.coeurs} coups de cœur`, `${nbReals(vus)} réals`, genreTete ? `${genreTete[0]} en tête` : '', `${vusThisYear.length} films en ${CY}`].filter(Boolean);
   // (assez de fois pour que les trois quarts restants couvrent un très grand écran)
   document.getElementById('stats-ticker').textContent = (morceaux.join(' ✦ ') + ' ✦ ').repeat(8);
-  document.getElementById('stats-ticker-2').textContent = `★ stats ★ ton année ★ cinéma ★ ${vusThisYear.length} films en ${CY} `.repeat(24);
-  document.getElementById('stats-hero-nombre').dataset.t = vus.length;
+  document.getElementById('stats-ticker-2').textContent = `★ stats ★ l’année en films ★ cinéma ★ ${vusThisYear.length} films en ${CY} `.repeat(24);
   document.getElementById('stats-auto-n').textContent = vus.length;
   document.getElementById('stats-auto-cercle').textContent = `★ ${vus.length} films vus ★ ${heures} heures de cinéma `.repeat(2);
   // Étoile « record » : l'année de visionnage la plus chargée
@@ -2813,7 +2810,7 @@ function renderStats() {
     <div class="stat-card stat-card-split ${cls}">
       <button class="stat-card-main" ${dataGo(filtres)} title="voir ces films">
         <span class="stat-card-label">${label}</span>
-        <span class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</span>
+        <span class="stat-card-value">${valeur}</span>
         <span class="stat-card-detail">${detail}</span>
       </button>
       ${annee == null ? '' : `<button class="stat-card-year" ${dataGo({ ...filtres, yearvu: CY })} title="voir les films vus en ${CY}">
@@ -2853,7 +2850,7 @@ function renderStats() {
 // ---- Bilan de l'année ----
 // Une année de visionnage au choix (les films « avant 2022 » n'ont pas
 // d'année) : chiffres clés comparés à l'année d'avant, temps forts, top 5, flop 5.
-// Mêmes chiffres que « ton année en films » (donneesAnnee), sans appel TMDB. Les
+// Mêmes chiffres que « l'année en films » (donneesAnnee), sans appel TMDB. Les
 // chiffres et temps forts cliquables mènent aux vus filtrés (goToVusWithFilters),
 // les films à leur fiche.
 let yearReviewYear = null;
@@ -2903,8 +2900,8 @@ function renderYearReview() {
   };
   const carte = (label, valeur, detail, filtres, cls = '') => filtres
     ? `<button class="stat-card stat-card-clickable ${cls}" ${dataGo(filtres)} title="voir ces films">
-         <span class="stat-card-label">${label}</span><span class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</span>${detail}</button>`
-    : `<div class="stat-card ${cls}"><div class="stat-card-label">${label}</div><div class="stat-card-value" data-t="${escapeHtml(String(valeur).replace(/<[^>]+>/g, ''))}">${valeur}</div>${detail}</div>`;
+         <span class="stat-card-label">${label}</span><span class="stat-card-value">${valeur}</span>${detail}</button>`
+    : `<div class="stat-card ${cls}"><div class="stat-card-label">${label}</div><div class="stat-card-value">${valeur}</div>${detail}</div>`;
   const cartes = [
     carte('films vus', d.films, evo('films', '', 0, true), { yearvu: Y }),
     carte('heures', d.heures + 'h', evo('heures', 'h', 0, true), { yearvu: Y }, 'accent'),
@@ -2975,7 +2972,7 @@ function renderYearReview() {
   const flopHtml = flop.map(carteFilm).join('');
 
   root.innerHTML = `
-    <button class="annee-ouvrir" id="annee-ouvrir"><span class="annee-ouvrir-play" aria-hidden="true">▶</span>ton année ${Y} en films<small>${fs.length} films</small></button>
+    <button class="annee-ouvrir" id="annee-ouvrir"><span class="annee-ouvrir-play" aria-hidden="true">▶</span>l’année ${Y} en films<small>${fs.length} films</small></button>
     ${enCours ? `<div class="year-review-note">année en cours, jusqu'à ${MOIS_FR[new Date().getMonth()]}</div>` : ''}
     <div class="stats-numbers year-review-numbers">${cartes}</div>
     <div class="year-review-facts">${faits.join('')}</div>
@@ -3057,7 +3054,7 @@ function renderMonthsChart() {
     // Year marker on January or at first month
     if (mo === '01' || lastYear === null) {
       yearLines += `<line x1="${(x - gap/2).toFixed(2)}" y1="${padTop}" x2="${(x - gap/2).toFixed(2)}" y2="${padTop + innerH}" stroke="var(--rule-strong)" stroke-width="0.5" stroke-dasharray="2 2"/>`;
-      yearLabels += `<text x="${(x + barW/2).toFixed(2)}" y="${H - 8}" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--ink-soft)" text-anchor="start" letter-spacing="0.5">${yr}</text>`;
+      yearLabels += `<text x="${(x + barW/2).toFixed(2)}" y="${H - 8}" style="font-family: var(--fm), monospace" font-size="11" fill="var(--ink-soft)" text-anchor="start" letter-spacing="0.5">${yr}</text>`;
       lastYear = yr;
     }
   });
@@ -3066,7 +3063,7 @@ function renderMonthsChart() {
   // il s'ouvre sur les mois récents)
   const maxLine = `
     <line x1="${padLeft}" y1="${padTop}" x2="${W - padRight}" y2="${padTop}" stroke="var(--rule)" stroke-width="0.5"/>
-    <text x="${W - padRight}" y="${padTop - 4}" font-family="JetBrains Mono, monospace" font-size="9" fill="var(--ink-mute)" letter-spacing="0.5" text-anchor="end">${max}</text>
+    <text x="${W - padRight}" y="${padTop - 4}" style="font-family: var(--fm), monospace" font-size="9" fill="var(--ink-mute)" letter-spacing="0.5" text-anchor="end">${max}</text>
   `;
 
   const svg = document.getElementById('months-chart');
@@ -3077,7 +3074,7 @@ function renderMonthsChart() {
   svg.setAttribute('aria-label', `films vus par mois, de ${prettyMonth(months[0].key)} à ${prettyMonth(months[months.length - 1].key)} ; record : ${max} en ${prettyMonth(record.key)}`);
   svg.innerHTML = `
     <defs>
-      <linearGradient id="mois-degrade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#36c9ff"/><stop offset="1" stop-color="#c8ff3a"/></linearGradient>
+      <linearGradient id="mois-degrade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--g1)"/><stop offset="1" stop-color="var(--g3)"/></linearGradient>
       <linearGradient id="mois-degrade-record" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ff3d6e"/></linearGradient>
     </defs>
     ${yearLines}
@@ -3128,11 +3125,11 @@ function renderMonthsChart() {
 
   // Bottom legend: moyenne mensuelle par année + bornes de la série
   document.getElementById('months-axis').innerHTML = `
-    <div style="display:flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 16px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-mute); margin-top: 10px;">
+    <div style="display:flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 16px; font-family: var(--fm), monospace; font-size: 10px; color: var(--ink-mute); margin-top: 10px;">
       <span style="color: var(--ink-mute); letter-spacing: 0.08em;">moyenne /mois —</span>
       ${avgChips}
     </div>
-    <div style="display:flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-mute); margin-top: 8px;">
+    <div style="display:flex; justify-content: space-between; font-family: var(--fm), monospace; font-size: 10px; color: var(--ink-mute); margin-top: 8px;">
       <span>${prettyMonth(months[0].key)}</span>
       <span>${prettyMonth(months[months.length - 1].key)}</span>
     </div>`;
@@ -3191,7 +3188,7 @@ function renderHeatmap() {
       const textCol = v > 0 ? heatmapTexte(intensity, isFav) : 'var(--ink-mute)';
       const clickAttrs = v > 0 ? ` heatmap-cell-clickable" data-genre="${escapeHtml(m.genre)}" data-rating="${i + 1}` : '';
       const top = v > 0 && v === maxCell ? ' heatmap-top' : '';
-      html += `<div class="heatmap-cell${top}${clickAttrs}" style="background:${bg}; color:${textCol}; --a:${intensity.toFixed(2)}">${v > 0 ? v : '·'}</div>`;
+      html += `<div class="heatmap-cell${top}${clickAttrs}" style="background:${bg}; color:${textCol}">${v > 0 ? v : '·'}</div>`;
     }
     html += `</div>`;
   }
@@ -3227,18 +3224,18 @@ function renderPaysChart(id, paysDuFilm, mention) {
   root.innerHTML = barres(pays.slice(0, 10)) || '<div style="color: var(--ink-mute); font-style: italic;">aucun pays connu pour le moment.</div>';
 }
 
-// Couleur d'une case « genre × note » (page stats, style signal) : du fond des
-// cases (#1c272f) au vert acide (#c8ff3a), ou au rose clair (#ff7a9c) pour ❤.
+// Couleur d'une case « genre × note » (page stats) : du fond des cases (#201d2a)
+// au rose vif de la page (#ff2e8a), ou à l'orange (#ff9a2e) pour ❤.
 // La teinte saute la zone moyenne (sombre jusqu'à la moitié, vive ensuite) :
 // dans cette zone, ni le texte clair ni le texte foncé n'atteignaient 4,5:1
 // (3,5:1 au pire) ; ainsi, 4,9:1 au moins partout (test_stats_signal).
 function heatmapRvb(intensity, isFav) {
-  const de = [28, 39, 47], a = isFav ? [255, 122, 156] : [200, 255, 58];
+  const de = [32, 29, 42], a = isFav ? [255, 154, 46] : [255, 46, 138];
   const u = intensity < 0.5 ? intensity * 0.5 : 0.8 + (intensity - 0.5) * 0.4;
   return de.map((v, k) => Math.round(v + (a[k] - v) * u));
 }
 function heatmapColor(intensity, isFav) {
-  if (intensity === 0) return 'var(--profond)';
+  if (intensity === 0) return 'rgb(255 255 255 / 0.05)';
   return `rgb(${heatmapRvb(intensity, isFav).join(', ')})`;
 }
 // Texte d'une case : le fond du site ou le texte clair, celui qui contraste le plus
@@ -3248,8 +3245,8 @@ function heatmapTexte(intensity, isFav) {
     return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
   };
   const fond = lum(heatmapRvb(intensity, isFav));
-  const sombre = (fond + 0.05) / (lum([22, 31, 37]) + 0.05), clair = (lum([231, 223, 190]) + 0.05) / (fond + 0.05);
-  return sombre >= clair ? '#161f25' : '#e7dfbe';
+  const sombre = (fond + 0.05) / (lum([10, 9, 16]) + 0.05), clair = (lum([255, 255, 255]) + 0.05) / (fond + 0.05);
+  return sombre >= clair ? '#0a0910' : '#ffffff';
 }
 
 // « AAAA-MM » -> « sept. 2026 »
@@ -3447,12 +3444,12 @@ function renderGenderBalance() {
     const texte = texteEcartNotes(N.femmes.note, N.hommes.note);
     notesHtml = `
       <div class="gender-balance-row gender-notes">
-        <div class="gender-balance-label">ta note moyenne</div>
+        <div class="gender-balance-label">note moyenne</div>
         ${ligne('réalisatrices', 'female', N.femmes)}<span class="duel-vs" aria-hidden="true">vs</span>${ligne('réalisateurs', 'male', N.hommes)}
         <div class="gender-balance-legend"><span>${texte}</span><span>sur ${N.femmes.n} et ${N.hommes.n} films notés · une co-réalisation avec une femme compte côté réalisatrices</span></div>
       </div>`;
 
-    // Répartition de tes notes des deux côtés, en % des films notés de chacun
+    // Répartition des notes des deux côtés, en % des films notés de chacun
     // (87 films de réalisatrices face à 468 le 2026-11-24 : les nombres bruts
     // ne se compareraient pas). La plus haute barre prend toute la hauteur.
     const part = (x, i) => x.repartition[i] / x.n * 100;
@@ -3479,7 +3476,7 @@ function renderGenderBalance() {
           </div>`).join('');
     notesHtml += `
       <div class="gender-balance-row gender-repartition">
-        <div class="gender-balance-label">répartition de tes notes</div>
+        <div class="gender-balance-label">répartition des notes</div>
         <div class="note-paires">${paires}
         </div>
         <div class="gender-balance-legend"><span class="cle female">réalisatrices</span><span class="cle male">réalisateurs</span><span>en % des films notés de chaque côté</span></div>
@@ -3722,7 +3719,7 @@ function goToVusWithFilters(partial) {
   showPage('collection');
   majZones();
   montrerFiltres();
-  ouvrirPanneau(!telephone()); // ce qui est appliqué ; sur téléphone, le rappel le dit
+  ouvrirPanneau(false); // le rappel dit ce qui est appliqué
   applyFilters();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   navLater('open'); // précédent : retour aux stats
@@ -4107,7 +4104,7 @@ async function tmdbBrowse(category, filters, count = DISCOVER_COUNT, onProgress)
   // La page 1 est indispensable (réseau coupé : erreur affichée) ; une autre
   // page qui échoue est simplement ignorée
   // Erreur HTTP (TMDB en panne, 429) : une erreur, pas une liste vide (qui
-  // dirait « aucun film, élargis tes filtres » et resterait gardée toute la visite)
+  // dirait « aucun film, élargir les filtres » et resterait gardée toute la visite)
   const page1 = () => tmdbFetch(baseUrl + '&page=1').then(r => {
     if (!r.ok) throw erreurTmdb(r.status);
     return r.json();
@@ -4661,7 +4658,7 @@ async function ghTestToken() {
   });
   if (r.status === 401 || r.status === 403) throw erreurClaire('token github invalide ou sans permission');
   if (r.status === 404) throw erreurClaire('ce token ne donne pas accès au dépôt ' + REPO.owner + '/' + REPO.repo);
-  if (!r.ok) throw erreurClaire('github est en panne : réessaie dans quelques minutes');
+  if (!r.ok) throw erreurClaire('github est en panne : réessayer dans quelques minutes');
 }
 
 async function ghGetFile(path) {
@@ -4866,16 +4863,16 @@ async function doSaveFilmsToGithub(message) {
 function messageErreur(e) {
   if (e && e.clair) return e.message;
   const m = String((e && e.message) || e || '');
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'connexion perdue : l\'enregistrement n\'est peut-être pas passé, réessaie (sans risque)';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'connexion perdue : l\'enregistrement n\'est peut-être pas passé, réessayer (sans risque)';
   if (/ 401|bad credentials/i.test(m)) return 'mode édition verrouillé ou token refusé par GitHub';
-  if (/github \w+ 403/.test(m)) return 'github refuse : token sans permission, ou trop de demandes à la fois. réessaie dans quelques minutes';
-  if (/github \w+ 5\d\d/.test(m)) return 'github est en panne : l\'enregistrement n\'est peut-être pas passé, réessaie plus tard (sans risque)';
-  if (/ 409|does not match/i.test(m)) return 'le fichier vient encore de changer sur un autre appareil, réessaie';
+  if (/github \w+ 403/.test(m)) return 'github refuse : token sans permission, ou trop de demandes à la fois. réessayer dans quelques minutes';
+  if (/github \w+ 5\d\d/.test(m)) return 'github est en panne : l\'enregistrement n\'est peut-être pas passé, réessayer plus tard (sans risque)';
+  if (/ 409|does not match/i.test(m)) return 'le fichier vient encore de changer sur un autre appareil, réessayer';
   if (/quota|setitem/i.test(m)) return 'ce navigateur refuse de garder le code (stockage plein ou interdit)';
-  if (/clé appareil absente/.test(m)) return 'le navigateur a effacé la clé de cet appareil : utilise « code oublié, tout recommencer » et recolle un token';
-  if (/atob|correctly encoded/i.test(m)) return 'code enregistré illisible : utilise « code oublié, tout recommencer »';
+  if (/clé appareil absente/.test(m)) return 'le navigateur a effacé la clé de cet appareil : utiliser « code oublié, tout recommencer » et recoller un token';
+  if (/atob|correctly encoded/i.test(m)) return 'code enregistré illisible : utiliser « code oublié, tout recommencer »';
   console.error(e);
-  return 'quelque chose s\'est mal passé : recharge la page, puis réessaie' + (m ? ' (détail : ' + m + ')' : '');
+  return 'quelque chose s\'est mal passé : recharger la page, puis réessayer' + (m ? ' (détail : ' + m + ')' : '');
 }
 
 // ----------------- TOAST --------------------
@@ -4994,7 +4991,7 @@ async function setupAdmin() {
     document.getElementById('nav-admin').classList.add('active');
     document.getElementById('nav-admin').innerHTML = cadenasSvg(true);
     viderChampsSecrets();
-    okBox.textContent = '✓ admin actif — ton code est mémorisé. tu peux fermer cette fenêtre.';
+    okBox.textContent = '✓ admin actif — code mémorisé. cette fenêtre peut être fermée.';
     okBox.style.display = '';
     setTimeout(closeAdminSetup, 1600);
     setTimeout(refreshTmdbData, 3000); // données TMDB de plus de 5 mois
@@ -5018,7 +5015,7 @@ async function unlockAdmin() {
 
   const code = document.getElementById('admin-unlock-code').value;
   if (!code) {
-    errBox.textContent = 'entre ton code';
+    errBox.textContent = 'entrer le code';
     errBox.style.display = ''; return;
   }
 
@@ -5083,7 +5080,7 @@ function lockAdmin() {
 
 // Full reset: clear encrypted blob too
 function disableAdmin() {
-  if (!confirm('tout réinitialiser ? il faudra à nouveau saisir ton token github + choisir un nouveau code.')) return;
+  if (!confirm('tout réinitialiser ? il faudra à nouveau saisir le token github + choisir un nouveau code.')) return;
   clearAdminCreds();
   viderChampsSecrets();
   admin.active = false;
@@ -5114,7 +5111,7 @@ function texteVisionnage(u) {
   const fort = t => `<strong>${escapeHtml(t)}</strong>`;
   const [mot, nom] = LIEU_PHRASE[u.lieu] || ['', u.lieu];
   const lieu = u.lieu ? mot + fort(nom) : '';
-  if (u.statut !== 'vu') return 'Dans ta liste' + (lieu ? ' · ' + lieu : '');
+  if (u.statut !== 'vu') return 'Dans la liste' + (lieu ? ' · ' + lieu : '');
   const date = formatDateLabel(u.date_vue).toLowerCase();
   if (!date) return lieu ? 'Vu ' + lieu : 'Vu, date inconnue';
   return 'Vu ' + (date.startsWith('avant ') ? 'avant ' + fort(date.slice(6)) : 'en ' + fort(date)) + (lieu ? ', ' + lieu : '');
@@ -5196,7 +5193,7 @@ function lireDateVue(avant, champAnnee, champMois) {
   if (champAnnee.validity?.badInput || (y && (!/^\d{4}$/.test(y) || +y < 1900 || y > annee))) {
     return { erreur: `année invalide (4 chiffres, entre 1900 et ${annee})` };
   }
-  if (!y) return m ? { erreur: 'ajoute l\'année, ou enlève le mois' } : { date: null, label: null };
+  if (!y) return m ? { erreur: 'ajouter l\'année, ou enlever le mois' } : { date: null, label: null };
   const date = m ? y + '-' + m : y;
   if (m && date > annee + '-' + mois) return { erreur: `${formatDateLabel(date).toLowerCase()} n'est pas encore arrivé` };
   return { date, label: formatDateLabel(date) };
@@ -5337,7 +5334,7 @@ async function saveEditedFilm(filmId) {
 }
 
 async function deleteFilm(film) {
-  if (!confirm('supprimer "' + film.title + '" de ta collection ?')) return;
+  if (!confirm('supprimer "' + film.title + '" de la collection ?')) return;
   const idx = state.films.findIndex(f => f.id === film.id);
   if (idx === -1) return;
 
@@ -5454,7 +5451,7 @@ async function confirmRematch(result) {
   // Comme l'ajout : pas de second exemplaire d'un film déjà dans la collection
   const nouvelId = result.media_type + '-' + result.id;
   if (nouvelId !== oldFilm.id && state.films.some(f => f.id === nouvelId)) {
-    document.getElementById('rematch-status').textContent = 'ce film est déjà dans ta collection';
+    document.getElementById('rematch-status').textContent = 'ce film est déjà dans la collection';
     return;
   }
   if (!confirm('remplacer les métadonnées par "' + (result.title || result.name) + '" ?')) return;
@@ -5995,72 +5992,62 @@ function repeindreVueCourante() {
 }
 
 // ============================================================
-// HABILLAGE « SIGNAL » DES PAGES (2026-11-24)
+// HABILLAGE DES PAGES (« halo », 2026-12-31)
 // ============================================================
-// Le haut de page est un écran de télé : l'enseigne « *films » et le cadenas
-// posés dessus, deux bannières qui défilent (tes chiffres, tes derniers films
-// vus) à cheval sur son bord bas ; couleur, motif du liquide et « chaîne »
-// propres à chaque page. Et les numéros des fiches (N°594 : dans « vus » triés par date, le
+// Le haut de page : l'enseigne « *films » et le cadenas, le nombre de films et
+// le nom de la page en grand, deux bannières qui défilent (les chiffres, les
+// derniers films vus) croisées sur son bord bas. Le fond de couleurs, propre à
+// chaque page, est dessiné par fond.js. Et les numéros des fiches (N°594 : dans « vus » triés par date, le
 // plus récent porte le numéro le plus haut). Tout est recalculé à chaque
 // changement de la grille (majHabillage, branché par brancherHabillage).
-const BANDEAU_CATEGORIES = {
-  lyon: ['à lyon', 'salles · 7 prochains jours'],
-  now_playing: ['au ciné', 'en salles en France'],
-  trending: ['tendances', 'cette semaine'],
-  upcoming: ['bientôt', 'prochaines sorties'],
-  tout: ['tout', 'films, séries, réals'],
-};
-// « 5 de tes à voir passent à lyon », « 1 … passe », « aucun … »
-const phraseLyon = n => n === 0 ? 'aucun de tes à voir à lyon' : `${n} de tes à voir passe${n > 1 ? 'nt' : ''} à lyon`;
+const BANDEAU_CATEGORIES = { lyon: 'à lyon', now_playing: 'au ciné', trending: 'tendances', upcoming: 'bientôt', tout: 'tout' };
+// « 5 films à voir passent à lyon », « 1 film … passe », « aucun … »
+const phraseLyon = n => n === 0 ? 'aucun film à voir à lyon' : `${n} film${n > 1 ? 's' : ''} à voir passe${n > 1 ? 'nt' : ''} à lyon`;
 
 // Contenu du bandeau d'une page ; null : pas de bandeau (filmographie).
-// Sans effet de bord (testé sans navigateur). ctx : categorie, salles
-// (nombre de salles suivies), tri (libellé), recherche, cartes (affiches
-// affichées), baseReco (films aimés
-// pris pour la Reco), maintenant (Date), aLyon(id)
+// Sans effet de bord (testé sans navigateur). ctx : categorie, tri (libellé),
+// recherche, cartes (affiches affichées), baseReco (films aimés pris pour la
+// Reco), aLyon(id)
 function donneesBandeau(vue, films, ctx) {
   const vus = films.filter(f => f.user?.statut === 'vu');
   const avoir = films.filter(f => f.user?.statut === 'a_voir');
-  const an = ctx.maintenant.getFullYear(), mois = ctx.maintenant.getMonth();
   // Texte de l'anneau de l'autocollant : environ 52 signes en font le tour
   const anneau = t => (t + ' ').repeat(Math.max(1, Math.round(52 / (t.length + 1))));
   const nb = n => n.toLocaleString('fr-FR');
   if (vue === 'a_voir') {
     const lyonN = avoir.filter(f => ctx.aLyon(f.id)).length;
     const heures = nb(Math.round(avoir.reduce((s, f) => s + (f.runtime || 0), 0) / 60));
-    return { ch: '02', couleur: 'var(--cyan)', teinte: 150, graine: 3, gros: String(avoir.length), mot: false,
-      sous: 'à voir · dans l’ordre où tu les as ajoutés', n: String(lyonN), l: 'à lyon',
+    return { ch: '02', gros: String(avoir.length), mot: false,
+      sous: 'à voir', n: String(lyonN), l: 'à lyon',
       anneau: anneau(`★ ${phraseLyon(lyonN)} ★ ${heures} heures à voir`) };
   }
   if (vue === 'vu') {
     const coeurs = vus.filter(f => f.user.favorite).length;
     const heures = Math.round(vus.reduce((s, f) => s + (f.runtime || 0), 0) / 60);
-    return { ch: '03', couleur: 'var(--hot)', teinte: 0, graine: 7, gros: nb(vus.length), mot: false,
-      sous: 'films vus · du plus récent au plus ancien', n: String(coeurs), l: 'coups de cœur',
+    return { ch: '03', gros: nb(vus.length), mot: false,
+      sous: 'vus', n: String(coeurs), l: 'coups de cœur',
       anneau: anneau(`★ ${coeurs} coups de cœur ★ ${nb(heures)} heures`) };
   }
   if (vue === 'discover') {
-    const [mot, sous] = BANDEAU_CATEGORIES[ctx.categorie];
-    // « tout » garde la couleur et le motif de l'ancienne page Explorer
+    const mot = BANDEAU_CATEGORIES[ctx.categorie];
     if (ctx.categorie === 'tout') {
-      return { ch: '04', couleur: 'var(--orange)', teinte: 300, graine: 31,
-        gros: ctx.recherche ? '« ' + ctx.recherche + ' »' : mot, mot: true, sous: 'découvrir · ' + sous,
+      return { ch: '04', gros: ctx.recherche ? '« ' + ctx.recherche + ' »' : mot, mot: true, sous: 'découvrir',
         n: ctx.recherche ? String(ctx.cartes) : '?', l: ctx.recherche ? 'résultats' : 'cherche',
         anneau: anneau('★ films ★ séries ★ réals ★ tout tmdb') };
     }
-    return { ch: '04', couleur: 'var(--warm)', teinte: 220, graine: 23, gros: mot, mot: true,
-      sous: 'découvrir · ' + (ctx.categorie === 'lyon' ? ctx.salles + ' ' : '') + sous,
+    return { ch: '04', gros: mot, mot: true,
+      sous: 'découvrir',
       n: String(ctx.cartes), l: 'films', anneau: anneau(`★ ${ctx.cartes} films ★ ${ctx.tri}`) };
   }
   if (vue === 'reco') {
-    return { ch: '05', couleur: '#a98be0', teinte: 80, graine: 47, gros: String(ctx.cartes), mot: false,
-      sous: 'pour toi · ' + MOIS_FR[mois] + ' ' + an, n: String(ctx.baseReco), l: 'films aimés',
+    return { ch: '05', gros: String(ctx.cartes), mot: false,
+      sous: 'reco', n: String(ctx.baseReco), l: 'films aimés',
       anneau: anneau(`★ basé sur ${ctx.baseReco} films aimés ★ renouvelé chaque mois`) };
   }
   return null;
 }
 
-// Bannières du bandeau : tes chiffres, puis tes derniers films vus. Répétés 8 et
+// Bannières du bandeau : les chiffres, puis les derniers films vus. Répétés 8 et
 // 4 fois : elles glissent du quart de leur longueur, et le reste couvre l'écran
 function textesRubans(films, aLyonFn) {
   const vus = films.filter(f => f.user?.statut === 'vu');
@@ -6089,12 +6076,11 @@ function majHabillage() {
   const vue = state.view;
   const c = vue === 'person' ? null : donneesBandeau(vue, state.films, {
     categorie: state.discoverCategory,
-    salles: lyon && Array.isArray(lyon.salles) ? lyon.salles.length : 10,
     tri: (document.getElementById('discover-sort').selectedOptions[0] || {}).textContent || '',
     recherche: rechercheDecouvrir(),
     cartes: grid.querySelectorAll('.card').length,
     baseReco: vue === 'reco' ? pickRecoSources().sources.length : 0,
-    maintenant: new Date(), aLyon,
+    aLyon,
   });
   // Visible dès le départ (index.html), vide tant que films.json n'est pas
   // arrivé : sa place est réservée, la page ne saute pas au chargement
@@ -6103,20 +6089,12 @@ function majHabillage() {
   b.hidden = !c || !!grid.querySelector('.films-absents');
   document.body.classList.toggle('sans-bandeau', b.hidden); // l'enseigne n'est plus posée dessus
   if (c && state.films.length) {
-    b.style.setProperty('--bandeau-couleur', c.couleur);
-    b.style.setProperty('--bandeau-teinte', c.teinte + 'deg');
-    if (b.dataset.motif !== String(c.graine)) {
-      // Autre page, ou « tout » : autre motif du liquide (redessiné cette fois
-      // seulement), et un instant de neige (un élément neuf rejoue son animation)
-      b.dataset.motif = c.graine;
-      b.querySelector('feTurbulence').setAttribute('seed', c.graine);
-      ecrire('bandeau-coords', 'ch. ' + c.ch);
-      const neige = b.querySelector('.bandeau-neige');
-      neige.replaceWith(neige.cloneNode());
-    }
+    ecrire('bandeau-coords', 'ch. ' + c.ch);
     const gros = document.getElementById('bandeau-gros');
-    ecrire('bandeau-gros', c.gros);
-    gros.dataset.t = c.gros;
+    if (gros.textContent !== c.gros) {
+      // Un nombre : un chiffre sur deux change de dessin de lettre (i, style.css)
+      gros.replaceChildren(...(c.mot ? [c.gros] : [...c.gros].map((x, i) => Object.assign(document.createElement(i % 2 ? 'i' : 'b'), { textContent: x }))));
+    }
     gros.classList.toggle('bandeau-mot', c.mot && c.gros.length <= 9);
     gros.classList.toggle('bandeau-mot-long', c.mot && c.gros.length > 9);
     ecrire('bandeau-sous', c.sous);
@@ -6152,7 +6130,7 @@ function brancherHabillage() {
 }
 
 // ============================================================
-// TON ANNÉE EN FILMS : les chiffres, et l'ouverture des écrans
+// L'ANNÉE EN FILMS : les chiffres, et l'ouverture des écrans
 // ============================================================
 // Les écrans façon stories sont à part (annee.js, annee.css) : demandés une fois
 // la page stats affichée, ils ne pèsent rien au démarrage. Leurs adresses, avec leur
@@ -6169,7 +6147,7 @@ function chargerAnnee() {
   return Promise.all([demander('link', css, { rel: 'stylesheet', href: css }), demander('script', js, { src: js })]);
 }
 function ouvrirAnnee(Y) {
-  chargerAnnee().then(() => montrerAnnee(Y), () => showToast('tes stories n\'ont pas pu se charger. vérifie ta connexion, puis réessaie', 'error'));
+  chargerAnnee().then(() => montrerAnnee(Y), () => showToast('les stories n\'ont pas pu se charger. vérifier la connexion, puis réessayer', 'error'));
 }
 
 // Données de donneesAnnee (pure, testée) : mêmes règles que le bilan (genreReal,

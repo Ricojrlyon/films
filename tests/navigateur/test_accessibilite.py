@@ -30,7 +30,7 @@ class Accessibilite(Banc):
         self.ouvrir()
         self.page.click('.tab[data-page="stats"]')
         self.page.wait_for_timeout(1200)
-        film = self.page.locator('#year-best .year-best-film').first  # « ton film de l'année », pas le top 5 du bilan
+        film = self.page.locator('#year-best .year-best-film').first  # « film de l'année », pas le top 5 du bilan
         film.focus()
         film.press('Enter')
         self.page.wait_for_timeout(500)

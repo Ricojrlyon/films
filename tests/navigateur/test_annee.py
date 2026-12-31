@@ -192,7 +192,7 @@ class TonAnnee(Banc):
                 self.aller_aux_stats()
                 self.page.click('#annee-ouvrir')
                 self.attendre(lambda: 'stories' in self.js('document.body.innerText'))
-                self.assertIn('tes stories n\'ont pas pu se charger', self.js('document.body.innerText'))
+                self.assertIn('les stories n\'ont pas pu se charger', self.js('document.body.innerText'))
                 self.assertFalse(self.ouverte())
                 self.page.unroute(motif)
                 self.page.click('#annee-ouvrir')

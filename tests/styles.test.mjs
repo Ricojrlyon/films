@@ -18,9 +18,17 @@ function contraste(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
+// --ink-mute, --bg-elev… sont des blancs plus ou moins transparents, « rgb(255 255 255 / 0.66) » :
+// la couleur obtenue une fois posés sur un fond #rrggbb
+function pose(nom, fond) {
+  const a = css.match(new RegExp('--' + nom + ':\\s*rgb\\(255 255 255 / ([\\d.]+)\\)'));
+  if (!a) return couleur(nom);
+  return '#' + [1, 3, 5].map(i => Math.round(255 * a[1] + parseInt(fond.slice(i, i + 2), 16) * (1 - a[1])).toString(16).padStart(2, '0')).join('');
+}
+
 test('X1 : le texte gris (--ink-mute) atteint 4,5:1 sur les trois fonds', () => {
   for (const fond of ['bg', 'bg-elev', 'bg-elev-2']) {
-    const r = contraste(couleur('ink-mute'), couleur(fond));
+    const dessous = pose(fond, couleur('bg')), r = contraste(pose('ink-mute', dessous), dessous);
     assert.ok(r >= 4.5, `--ink-mute sur --${fond} : ${r.toFixed(2)}:1`);
   }
 });
@@ -89,7 +97,7 @@ for (const [nomFeuille, texte] of feuilles) test(`M7.1 : ${nomFeuille}, aucun r�
 
 for (const [nomFeuille, texte] of feuilles) test(`M7.2 : ${nomFeuille}, chaque variable de couleur et chaque classe servent`, () => {
   const toutes = regles(texte);
-  const page = lire('FILMS_INDEX_HTML', 'index.html') + lire('FILMS_APP_JS', 'app.js') + lire('FILMS_ANNEE_JS', 'annee.js');
+  const page = lire('FILMS_INDEX_HTML', 'index.html') + lire('FILMS_APP_JS', 'app.js') + lire('FILMS_ANNEE_JS', 'annee.js') + lire('FILMS_FOND_JS', 'fond.js');
   const variables = new Set([...texte.matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(m => m[1]));
   assert.deepEqual([...variables].filter(v => !(texte + page).includes(`var(${v}`)), [], 'variables jamais lues');
   // Classes composées : « note-f » et « note-h » (parité), « entre-… » (transition d'un écran des stories)

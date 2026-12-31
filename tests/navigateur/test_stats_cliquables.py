@@ -125,6 +125,7 @@ class StatsCliquables(Banc):
     def test_filtres_realise_par_et_premier_role(self):
         self.ouvrir()
         self.page.click('.tab[data-view="vu"]')
+        self.chercher()
         self.page.click('#filter-toggle')
         self.page.select_option('#filter-realgenre', 'f')
         self.page.wait_for_timeout(300)

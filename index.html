@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <!-- Politique de sécurité : la page ne peut contacter que les services dont elle a
-     besoin (TMDB, GitHub), et seul app.js peut exécuter du code. Les polices
+     besoin (TMDB, GitHub), et seuls ses propres fichiers .js exécutent du code. Les polices
      sont sur le site (fonts/), rien n'est demandé à Google.
      Filet de sécurité si une faille apparaissait un jour : un code injecté ne
      pourrait ni s'exécuter ni envoyer de données ailleurs. À compléter si le site
      doit un jour charger une autre ressource externe (sinon elle sera bloquée). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://image.tmdb.org; connect-src 'self' https://api.themoviedb.org https://api.github.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#161f25">
+<meta name="theme-color" content="#07060b">
 <!-- Site sombre : listes déroulantes, barres de défilement et champs natifs du navigateur en version sombre -->
 <meta name="color-scheme" content="dark">
 <!-- Application installable sur l'écran d'accueil (iPhone et Android) : nom,
@@ -40,17 +40,17 @@
 <!-- Icône de l'onglet : l'astérisque en vert acide, décalé de rose et de bleu (comme l'icône « *F ») -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'><defs><g id='a'><rect x='-2' y='-13' width='4' height='26' rx='2'/><rect x='-2' y='-13' width='4' height='26' rx='2' transform='rotate(60)'/><rect x='-2' y='-13' width='4' height='26' rx='2' transform='rotate(120)'/></g></defs><use href='%23a' x='-1.5' fill='%23ff3d6e'/><use href='%23a' x='1.5' fill='%2336c9ff'/><use href='%23a' fill='%23c8ff3a'/></svg>">
 <!-- Polices hébergées sur le site (fonts/polices.css, comme nocturne-lyon) et non
-     plus chez Google Fonts, qui recevait l'adresse IP de chaque visiteur. Les quatre
+     plus chez Google Fonts, qui recevait l'adresse IP de chaque visiteur. Celles
      de l'écran d'accueil (alphabet latin de base) sont demandées dès l'ouverture,
      sans attendre la lecture de polices.css. -->
-<link rel="preload" href="fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/bungee-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bodoni-moda-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bodoni-moda-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link href="fonts/polices.css" rel="stylesheet">
 <!-- Apparence : style.css. Augmenter le numéro v= à chaque modification du fichier,
      sinon les navigateurs peuvent garder l'ancienne version jusqu'à 10 minutes. -->
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 <div class="app">
@@ -80,22 +80,8 @@
   <!-- ============== COLLECTION PAGE ============== -->
   <main class="collection-page" id="collection-page">
     <!-- Bandeau de la page (à voir, vus, découvrir, reco), le même que
-         celui des stats ; textes, couleur et motif posés par majHabillage -->
+         celui des stats ; textes posés par majHabillage, couleurs par fond.js -->
     <section class="stats-hero" id="bandeau-page" aria-labelledby="bandeau-titre">
-      <div class="bandeau-teinte"><svg class="stats-liquide" viewBox="0 0 800 420" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <filter id="bandeau-liquide-f" x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="2" seed="3"/>
-          <feColorMatrix type="matrix" values=".5 .5 0 0 0  0 .5 .5 0 0  .5 0 .5 0 0  0 0 0 0 1" result="bruit"/>
-          <feFlood flood-color="#161f25" result="fond"/>
-          <feComponentTransfer in="bruit">
-            <feFuncR type="discrete" tableValues="0 0 1 0 0 0 1 1 0 0 0 1 0 0 1 0 0 0 1 0"/>
-            <feFuncG type="discrete" tableValues="0 1 0 0 1 0 0 1 0 0 1 0 0 1 1 0 1 0 0 0"/>
-            <feFuncB type="discrete" tableValues="1 0 0 1 1 0 0 0 1 0 0 1 1 0 0 0 0 1 0 1"/>
-          </feComponentTransfer>
-          <feBlend in2="fond" mode="lighten"/>
-        </filter>
-        <rect width="800" height="420" filter="url(#bandeau-liquide-f)"/>
-      </svg></div>
       <span class="stats-hero-coords" aria-hidden="true"><span class="coords-lieu">lat 45.76 · long 4.83 ·</span><span id="bandeau-coords"></span></span>
       <svg class="stats-autocollant" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
         <defs><path id="bandeau-cercle" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
@@ -105,11 +91,10 @@
         <text x="100" y="122" text-anchor="middle" id="bandeau-auto-l"></text>
       </svg>
       <div class="stats-hero-txt">
-        <h2 class="stats-hero-n" id="bandeau-titre"><span class="stats-raye" id="bandeau-gros" data-t=""></span><span class="stats-hero-sous" id="bandeau-sous"></span></h2>
+        <h2 class="stats-hero-n" id="bandeau-titre"><span class="stats-raye" id="bandeau-gros"></span><span class="stats-hero-sous" id="bandeau-sous"></span></h2>
       </div>
-      <div class="bandeau-neige" aria-hidden="true"></div>
     </section>
-    <!-- Deux bannières qui défilent (tes chiffres, tes derniers films vus), à
+    <!-- Deux bannières qui défilent (les chiffres, les derniers films vus), à
          cheval sur le bord bas du bandeau, remplies par majHabillage -->
     <div class="rubans-haut" aria-hidden="true">
       <div class="ruban-haut ruban-haut-1"><div id="ruban-chiffres"></div></div>
@@ -126,7 +111,7 @@
     </div>
 
     <!-- Ce que « chercher » (menu) épingle en haut de l'écran : la recherche et
-         les filtres de la page. Sur téléphone, cachés sans elle -->
+         les filtres de la page, cachés sans elle -->
     <div class="recherche" id="recherche">
       <!-- Collection (à voir, vus) -->
       <div class="filter-bar" id="collection-controls">
@@ -219,7 +204,7 @@
           <select id="discover-country" aria-label="pays"><option value="">tous pays</option></select>
           <select id="discover-decade" aria-label="période" title="période : disponible sur « tendances » et « tout »"><option value="">toutes périodes</option></select>
           <select id="discover-sort" aria-label="trier par">
-            <option value="gouts">selon tes goûts</option>
+            <option value="gouts">par affinité</option>
             <option value="pertinence">pertinence</option>
             <option value="popularity.desc">populaires</option>
             <option value="vote_average.desc">mieux notés</option>
@@ -236,7 +221,7 @@
 
     <!-- RECO VIEW HEADER (hidden by default) -->
     <div class="view-header reco-header" id="reco-header" style="display: none;">
-      <div class="reco-context" id="reco-context">analyse de tes goûts…</div>
+      <div class="reco-context" id="reco-context">analyse des films aimés…</div>
       <button class="reco-refresh" id="reco-refresh" title="régénérer le pool de recommandations">↻ actualiser</button>
     </div>
 
@@ -256,7 +241,7 @@
 
     <div class="empty" id="empty" style="display: none;">
       <div class="empty-title">aucun film ne correspond</div>
-      <div>essaie d'élargir tes filtres ou ta recherche</div>
+      <div>élargir les filtres ou la recherche peut aider</div>
     </div>
 
     <div class="load-more-wrap" id="load-more-wrap" style="display: none;">
@@ -270,23 +255,8 @@
 
   <!-- ============== STATS PAGE ============== -->
   <main class="stats-page" id="stats-page">
-    <!-- Haut de la page stats : liquide animé (SVG, sans script) et nombre de films vus -->
-    <div class="stats-formes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <!-- Haut de la page stats : le même bandeau que les autres pages, avec son seul nom -->
     <section class="stats-hero" aria-labelledby="stats-hero-n">
-      <svg class="stats-liquide" viewBox="0 0 800 420" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <filter id="stats-liquide-f" x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="2" seed="11"/>
-          <feColorMatrix type="matrix" values=".5 .5 0 0 0  0 .5 .5 0 0  .5 0 .5 0 0  0 0 0 0 1" result="bruit"/>
-          <feFlood flood-color="#161f25" result="fond"/>
-          <feComponentTransfer in="bruit">
-            <feFuncR type="discrete" tableValues="0 0 1 0 0 0 1 1 0 0 0 1 0 0 1 0 0 0 1 0"/>
-            <feFuncG type="discrete" tableValues="0 1 0 0 1 0 0 1 0 0 1 0 0 1 1 0 1 0 0 0"/>
-            <feFuncB type="discrete" tableValues="1 0 0 1 1 0 0 0 1 0 0 1 1 0 0 0 0 1 0 1"/>
-          </feComponentTransfer>
-          <feBlend in2="fond" mode="lighten"/>
-        </filter>
-        <rect width="800" height="420" filter="url(#stats-liquide-f)"/>
-      </svg>
       <span class="stats-hero-coords" aria-hidden="true"><span class="coords-lieu">lat 45.76 · long 4.83 ·</span><span>ch. 01</span></span>
       <svg class="stats-autocollant" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
         <defs><path id="stats-cercle" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>
@@ -300,9 +270,8 @@
         <text x="100" y="96" text-anchor="middle">record</text><text x="100" y="124" text-anchor="middle" id="stats-etoile-an"></text>
       </svg>
       <div class="stats-hero-txt">
-        <h2 class="stats-hero-n" id="stats-hero-n"><span class="stats-raye" id="stats-hero-nombre" data-t="0">0</span><span class="stats-hero-sous" id="stats-hero-sous">films vus</span></h2>
+        <h2 class="stats-hero-n" id="stats-hero-n"><span class="stats-hero-sous">stats</span></h2>
       </div>
-      <div class="bandeau-neige" aria-hidden="true"></div>
     </section>
     <div class="rubans-haut" aria-hidden="true">
       <div class="ruban-haut ruban-haut-1"><div id="stats-ticker"></div></div>
@@ -312,7 +281,7 @@
 
     <div class="chart-section chart-large">
       <h2 class="chart-title">bilan de l'année</h2>
-      <div class="chart-subtitle">tes films vus, année par année</div>
+      <div class="chart-subtitle">films vus, année par année</div>
       <div class="year-review-years" id="year-review-years"></div>
       <div id="year-review"></div>
     </div>
@@ -337,7 +306,7 @@
 
     <div class="chart-section">
       <h2 class="chart-title">distribution des notes</h2>
-      <div class="chart-subtitle">comment tu notes — ❤ = le cran au-dessus de 5★</div>
+      <div class="chart-subtitle">répartition des étoiles — ❤ = le cran au-dessus de 5★</div>
       <div class="rating-dist" id="rating-dist"></div>
       <div class="rating-axis">
         <div>1★</div><div>2★</div><div>3★</div><div>4★</div><div>5★</div><div>❤</div>
@@ -346,7 +315,7 @@
 
     <div class="chart-section">
       <h2 class="chart-title">note moyenne par genre</h2>
-      <div class="chart-subtitle">quels genres tu sembles préférer — sur l'échelle /10</div>
+      <div class="chart-subtitle">les genres les mieux notés — sur l'échelle /10</div>
       <div id="genre-rating-chart"></div>
     </div>
 
@@ -376,7 +345,7 @@
 
     <div class="chart-section chart-large">
       <h2 class="chart-title">top réalisateurs · réalisatrices</h2>
-      <div class="chart-subtitle">qui revient le plus chez toi</div>
+      <div class="chart-subtitle">qui revient le plus souvent</div>
       <div class="gender-split">
         <div class="gender-col">
           <div class="gender-col-label">hommes</div>
@@ -411,7 +380,7 @@
     </div>
 
     <div class="chart-section chart-large">
-      <h2 class="chart-title">tes coups de cœur</h2>
+      <h2 class="chart-title">coups de cœur</h2>
       <div class="chart-subtitle">toutes les affiches, année par année · le mieux noté quand une année n'en a pas</div>
       <div id="year-best"></div>
     </div>
@@ -460,16 +429,16 @@
       <h3>crédits</h3>
       <p>Fiches et affiches&nbsp;: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="legal-tmdb"><img src="tmdb.svg" alt="TMDB" width="77" height="10"></a>. <span lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span> Les affiches restent la propriété de leurs ayants droit.</p>
       <p>Offres de streaming&nbsp;: JustWatch, via TMDB. Séances des cinémas de Lyon&nbsp;: AlloCiné.</p>
-      <p>Polices&nbsp;: Bungee, Bricolage Grotesque, Inter Tight et JetBrains Mono, sous licence SIL Open Font License.</p>
+      <p>Polices&nbsp;: Unbounded, Bodoni Moda, Geist, Geist Mono, Bungee, Bricolage Grotesque et JetBrains Mono, sous licence SIL Open Font License.</p>
     </div>
   </article>
 </div>
 
-<!-- TON ANNÉE EN FILMS : écrans plein écran façon stories, ouverts par le
+<!-- L'ANNÉE EN FILMS : écrans plein écran façon stories, ouverts par le
      bouton du bilan de l'année. Leur code et leurs styles sont demandés à ce
      moment-là (chargerAnnee) : augmenter leur ?v= ici quand ils changent -->
-<div class="modal-backdrop annee-backdrop" id="annee-backdrop" data-js="annee.js?v=2" data-css="annee.css?v=2">
-  <div class="annee" id="annee" role="dialog" aria-modal="true" aria-label="ton année en films">
+<div class="modal-backdrop annee-backdrop" id="annee-backdrop" data-js="annee.js?v=3" data-css="annee.css?v=2">
+  <div class="annee" id="annee" role="dialog" aria-modal="true" aria-label="l'année en films">
     <div class="annee-cadre" id="annee-cadre">
       <div class="annee-toile" id="annee-toile">
         <div class="annee-scene" id="annee-scene"></div>
@@ -506,34 +475,34 @@
       <!-- VIEW: SETUP (first-time) -->
       <div class="admin-view" id="admin-view-setup" style="display: none;">
         <h2 class="admin-modal-title">activer le mode édition</h2>
-        <p style="color: var(--ink-soft);">Une seule fois, tu as besoin de coller ton <strong>token github</strong> et de choisir un <strong>code</strong>. Ensuite, pour modifier des films, tu n'auras qu'à entrer ton code.</p>
+        <p style="color: var(--ink-soft);">À faire une seule fois : coller un <strong>token github</strong> et choisir un <strong>code</strong>. Ensuite, pour modifier des films, il suffira d'entrer ce code.</p>
 
         <div class="field">
           <label for="admin-setup-pat">1. github personal access token</label>
           <input type="password" id="admin-setup-pat" placeholder="ghp_… ou github_pat_…" autocomplete="off">
-          <div class="note">colle ton token github. <a href="#" id="admin-pat-help" style="color: var(--warm); text-decoration: underline;">→ comment en créer un</a></div>
+          <div class="note">coller ici le token github. <a href="#" id="admin-pat-help" style="color: var(--warm); text-decoration: underline;">→ comment en créer un</a></div>
         </div>
 
         <div id="admin-help" style="display: none; background: var(--bg-elev); padding: 16px; border-radius: var(--radius); margin-bottom: 16px; font-size: 13px; color: var(--ink-soft); line-height: 1.6;">
           <strong style="color: var(--ink);">Créer un token GitHub :</strong>
           <ol style="padding-left: 20px; margin: 8px 0;">
-            <li>Va sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color: var(--warm);">github.com/settings/personal-access-tokens/new</a></li>
+            <li>Aller sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color: var(--warm);">github.com/settings/personal-access-tokens/new</a></li>
             <li>Token name : <code>films-admin</code></li>
             <li>Expiration : <strong>No expiration</strong> (pour ne plus jamais y revenir)</li>
-            <li>Repository access → <strong>Only select repositories</strong> → coche <code>films</code></li>
+            <li>Repository access → <strong>Only select repositories</strong> → cocher <code>films</code></li>
             <li>Permissions → <strong>Repository permissions</strong> → <strong>Contents</strong> → <strong>Read and write</strong></li>
-            <li>Generate token (en bas) → copie-le ici</li>
+            <li>Generate token (en bas) → le copier ici</li>
           </ol>
         </div>
 
         <div class="field">
-          <label for="admin-setup-code">2. choisis ton code (4+ caractères)</label>
-          <input type="password" id="admin-setup-code" placeholder="ton code secret" autocomplete="off">
-          <div class="note">tu auras besoin de ce code à chaque session pour activer l'édition. choisis quelque chose de simple à retenir mais que toi seul connais.</div>
+          <label for="admin-setup-code">2. choisir un code (4+ caractères)</label>
+          <input type="password" id="admin-setup-code" placeholder="code secret" autocomplete="off">
+          <div class="note">ce code sera demandé à chaque session pour activer l'édition. mieux vaut un code simple à retenir, et connu de personne d'autre.</div>
         </div>
 
         <div class="field">
-          <label for="admin-setup-code-confirm">3. confirme ton code</label>
+          <label for="admin-setup-code-confirm">3. confirmer le code</label>
           <input type="password" id="admin-setup-code-confirm" placeholder="le même code" autocomplete="off">
         </div>
 
@@ -548,11 +517,11 @@
       <!-- VIEW: UNLOCK (encrypted PAT exists, need code) -->
       <div class="admin-view" id="admin-view-unlock" style="display: none;">
         <h2 class="admin-modal-title">activer l'édition</h2>
-        <p style="color: var(--ink-soft);">entre ton code pour activer le mode édition.</p>
+        <p style="color: var(--ink-soft);">entrer le code pour activer le mode édition.</p>
 
         <div class="field">
-          <label for="admin-unlock-code">ton code</label>
-          <input type="password" id="admin-unlock-code" placeholder="ton code secret" autocomplete="off">
+          <label for="admin-unlock-code">code</label>
+          <input type="password" id="admin-unlock-code" placeholder="code secret" autocomplete="off">
         </div>
 
         <div class="error-inline admin-err" style="display: none;"></div>
@@ -567,13 +536,13 @@
       <!-- VIEW: MANAGE (admin active) -->
       <div class="admin-view" id="admin-view-manage" style="display: none;">
         <h2 class="admin-modal-title">mode édition actif</h2>
-        <p style="color: var(--ink-soft);">Tu peux maintenant modifier, ajouter, supprimer ou re-matcher des films. Ouvre un film pour voir le formulaire d'édition.</p>
+        <p style="color: var(--ink-soft);">Les films peuvent maintenant être modifiés, ajoutés, supprimés ou re-matchés. Le formulaire d'édition est dans la fiche de chaque film.</p>
 
         <div style="display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
           <button class="ghost" id="admin-lock-btn">verrouiller</button>
         </div>
         <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--rule);">
-          <button class="admin-reset-btn" id="admin-disable-btn">tout réinitialiser (oublier mon code)</button>
+          <button class="admin-reset-btn" id="admin-disable-btn">tout réinitialiser (oublier le code)</button>
         </div>
       </div>
 
@@ -587,7 +556,7 @@
     <button class="modal-close" id="rematch-close" aria-label="fermer">✕</button>
     <div class="admin-modal-body">
       <h2 class="admin-modal-title" id="rematch-title">re-matcher tmdb</h2>
-      <p style="color: var(--ink-soft);">remplace les métadonnées (affiche, casting, durée…) tout en gardant tes données perso (note, lieu, date).</p>
+      <p style="color: var(--ink-soft);">remplace les métadonnées (affiche, casting, durée…) en gardant les données perso (note, lieu, date).</p>
       <div class="field">
         <label for="rematch-input">recherche tmdb</label>
         <input type="text" id="rematch-input" placeholder="titre alternatif…" autocomplete="off">
@@ -606,8 +575,9 @@
   <span class="tmdb-maj-barre"><span></span></span>
 </div>
 
-<!-- Code : app.js (même règle pour le numéro v=). Aucun code dans la page elle-même :
+<!-- Code : app.js, et fond.js pour le fond animé (même règle pour le numéro v=). Aucun code dans la page elle-même :
      la politique de sécurité bloquerait tout script ou onclick= écrit ici. -->
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
+<script src="fond.js?v=1"></script>
 </body>
 </html>

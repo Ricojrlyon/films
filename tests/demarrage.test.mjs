@@ -48,7 +48,7 @@ test('B5 : avant l\'arrivée de films.json, la collection n\'est pas redessinée
 test('B6 : TMDB en erreur HTTP, une erreur et non une liste vide', async () => {
   const { ctx } = chargerApp();
   ctx.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
-  await assert.rejects(ctx.tmdbBrowse('trending', {}, 40), /tmdb.* est en panne : réessaie dans quelques minutes/);
+  await assert.rejects(ctx.tmdbBrowse('trending', {}, 40), /tmdb.* est en panne : réessayer dans quelques minutes/);
 });
 
 test('B8 : la recherche ignore apostrophes typographiques, œ, espaces insécables et espace finale', () => {
@@ -72,9 +72,9 @@ const TECHNIQUE = /failed to fetch|HTTP|\b[45]\d\d\b|undefined|JSON|token </i;
 
 test('M6.3 : les films ne se chargent pas, une phrase dit quoi faire', async () => {
   const cas = [
-    [async () => { throw new TypeError('Failed to fetch'); }, /vérifie ta connexion, puis recharge la page/],
-    [async () => ({ ok: false, status: 503 }), /github.* recharge la page dans quelques minutes/],
-    [async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }), /incomplète : recharge la page/],
+    [async () => { throw new TypeError('Failed to fetch'); }, /vérifier la connexion, puis recharger la page/],
+    [async () => ({ ok: false, status: 503 }), /github.* recharger la page dans quelques minutes/],
+    [async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } }), /incomplète : recharger la page/],
   ];
   for (const [fetch, attendu] of cas) {
     const { ctx } = chargerApp();
@@ -99,8 +99,8 @@ test('M6.3 : TMDB ne répond pas ou refuse, une phrase dit quoi faire', async ()
   const coupe = async () => { throw new TypeError('Failed to fetch'); };
   const demandes = [() => ctx.tmdbBrowse('trending', {}, 40), () => ctx.tmdbSearch('marie'), () => ctx.tmdbDetails(1, 'movie')];
   for (const d of demandes) {
-    for (const [f, attendu] of [[coupe, /vérifie ta connexion/], [refus(500), /en panne : réessaie dans quelques minutes/],
-      [refus(401), /refuse la demande : réessaie plus tard/]]) {
+    for (const [f, attendu] of [[coupe, /vérifier la connexion/], [refus(500), /en panne : réessayer dans quelques minutes/],
+      [refus(401), /refuse la demande : réessayer plus tard/]]) {
       const m = await message(f, d);
       assert.match(m, attendu);
       assert.match(m, /tmdb, le catalogue de films/);

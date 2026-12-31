@@ -83,8 +83,7 @@ class Affichage(Banc):
         self.assertEqual(self.js('[state.view, state.filters.status, state.filters.lieu, state.sort]'), ['vu', 'vu', '', 'date_vue_desc'])
         self.assertEqual(self.page.input_value('#sort'), 'date_vue_desc')
         self.assertEqual(self.js('state.filtered.length'), self.js('state.films.filter(f => f.user?.statut === "vu").length'))
-        if self.largeur <= 760:
-            self.page.click('#chercher')  # recherche refermée : le menu remontre l'onglet
+        self.page.click('#chercher')  # recherche refermée : le menu remontre l'onglet
         self.assertEqual(self.js('document.querySelector("#status-tabs .tab.active").dataset.view'), 'vu')
 
     def test_reset_sur_a_voir(self):

@@ -8,6 +8,7 @@ class Navigation(Banc):
         self.ouvrir()
         self.page.click('.tab[data-view="vu"]')
         self.page.wait_for_timeout(300)
+        self.chercher()
         self.page.click('#filter-toggle')  # le panneau des filtres
         annee = self.js('[...document.querySelectorAll("#filter-yearvu option")].map(o => o.value).find(v => /^\\d{4}$/.test(v))')
         self.page.select_option('#filter-yearvu', annee)
@@ -23,8 +24,11 @@ class Navigation(Banc):
         self.ouvrir()
         self.page.click('.tab[data-view="vu"]')
         self.page.wait_for_timeout(300)
+        self.chercher()
         self.page.click('#filter-toggle')
         self.page.select_option('#filter-genre', 'Drame')
+        self.page.wait_for_timeout(300)
+        self.page.click('#chercher')  # la recherche est une étape de l'historique : refermée
         self.page.wait_for_timeout(300)
         self.js('history.back()')
         self.page.wait_for_timeout(600)
@@ -49,10 +53,11 @@ class Navigation(Banc):
         self.attendre(lambda: self.js('state.films.length > 0'))
         self.page.wait_for_timeout(1000)
         self.assertEqual(self.js('[openModalCtx.id, openModalCtx.tmdbOnly]'), [film, False],
-                         'film de la collection rouvert comme fiche TMDB (sans ta note)')
+                         'film de la collection rouvert comme fiche TMDB (sans la note)')
 
     def test_B14_pas_de_aucun_film_sous_un_chargement(self):
         self.ouvrir()
+        self.chercher()
         self.page.fill('#search', 'zzzzzz')  # recherche sans résultat dans la collection
         self.page.wait_for_timeout(500)
         self.regle('now_playing', ms=2000)

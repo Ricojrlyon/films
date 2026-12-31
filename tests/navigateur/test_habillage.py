@@ -1,10 +1,16 @@
-# Tout le site en style « signal » (2026-11-24) : haut de page en un seul bloc
-# (enseigne, bandeau, bannières), couleurs, bandeau de chaque page, quatre zones, infos du film posées sur
-# l'affiche, étiquettes à l'intérieur des affiches, fiche en duel.
-import json, unittest
+# L'habillage du site (style « halo », 2026-12-31) : haut de page en un seul
+# bloc (enseigne, bandeau, bannières), nom de la page, couleurs de chaque page
+# et fond animé (fond.js), infos du film posées sur l'affiche, étiquettes à
+# l'intérieur des affiches, fiche en duel. La page stats : test_habillage_stats.py.
+import json, re, unittest
 from banc import Banc
 
-ACIDE = 'rgb(200, 255, 58)'
+# Textes neutres (demande du propriétaire, 2026-12-31) : le site ne dit pas « tu »
+TU = re.compile(r"(?<![\w’'\-])(tu|te|toi|ton|ta|tes)(?![\w\-])", re.I)
+# Tout ce que la page montre ou annonce, sans les titres de films (« Le Monde est à toi »)
+TEXTES = '''(() => { const c = document.body.cloneNode(true);
+  c.querySelectorAll('script, #grid .card, #modal-body, #stats-page .year-best-film, .ruban-haut').forEach(e => e.remove());
+  return [c.textContent, ...[...c.querySelectorAll('[aria-label], [title], [placeholder]')].flatMap(e => ['aria-label', 'title', 'placeholder'].map(a => e.getAttribute(a) || ''))].join('\\n'); })()'''
 # Étiquettes posées sur une affiche, et le contrôle « rien ne dépasse »
 HORS_AFFICHE = '''(() => { const hors = []; document.querySelectorAll('#grid .card').forEach(c => {
   const p = c.querySelector('.poster').getBoundingClientRect();
@@ -14,10 +20,9 @@ HORS_AFFICHE = '''(() => { const hors = []; document.querySelectorAll('#grid .ca
   return hors; })()'''
 # L'étiquette « à lyon » faite par le site (etiquetteLyon), posée sur la
 # première affiche et remise droite pour la mesure.
-# Pour chaque morceau de texte (le « à » a sa propre taille) : haut et bas de
-# son encre, accent compris, mesurés dans la police depuis sa ligne de base
-# (le bas d'un repère vide posé juste après). Rend l'air au-dessus et en
-# dessous de l'encre dans le cadre, et le haut de l'encre de chaque morceau.
+# Pour chaque morceau de texte : haut et bas de son encre, accent et jambage
+# compris, mesurés dans la police depuis sa ligne de base. Rend l'air au-dessus
+# et en dessous de l'encre dans la pastille.
 ETIQUETTE = '''async () => {
   await document.fonts.ready;
   const p = document.querySelector('#grid .card .poster');
@@ -29,16 +34,14 @@ ETIQUETTE = '''async () => {
   while (w.nextNode()) if (w.currentNode.data.trim()) textes.push(w.currentNode);
   const ctx = document.createElement('canvas').getContext('2d');
   const morceaux = textes.map(t => {
-    const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0'; t.after(m);
-    const cs = getComputedStyle(t.parentElement), k = parseFloat(cs.fontSize) / 1000;
-    ctx.font = '1000px ' + cs.fontFamily;
-    const e = ctx.measureText(t.data.trim());
-    return { m, haut: e.actualBoundingBoxAscent * k, bas: e.actualBoundingBoxDescent * k }; })
-    .map(({ m, haut, bas }) => { const ligne = m.getBoundingClientRect().bottom; return { haut: ligne - haut, bas: ligne + bas }; });
-  const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
-  return { dessus: Math.min(...morceaux.map(x => x.haut)) - (r.top + parseFloat(cs.borderTopWidth)),
-           dessous: r.bottom - parseFloat(cs.borderBottomWidth) - Math.max(...morceaux.map(x => x.bas)),
-           hauts: morceaux.map(x => x.haut), hauteur: r.height }; }'''
+    const cs = getComputedStyle(t.parentElement), k = parseFloat(cs.fontSize) / 1000, zone = document.createRange();
+    zone.selectNodeContents(t);
+    ctx.font = cs.fontWeight + ' 1000px ' + cs.fontFamily;
+    const e = ctx.measureText(t.data.trim()), base = zone.getBoundingClientRect().bottom - e.fontBoundingBoxDescent * k;
+    return { haut: base - e.actualBoundingBoxAscent * k, bas: base + e.actualBoundingBoxDescent * k }; });
+  const r = b.getBoundingClientRect();
+  return { textes: textes.map(t => t.data), dessus: Math.min(...morceaux.map(x => x.haut)) - r.top,
+           dessous: r.bottom - Math.max(...morceaux.map(x => x.bas)), hauteur: r.height, large: r.width }; }'''
 # Tout ce qui a un bord en pointillé dans la page (même caché)
 POINTILLES = '''[...document.querySelectorAll('*')].filter(e => { const s = getComputedStyle(e);
   return ['Top', 'Right', 'Bottom', 'Left'].some(c => /dashed|dotted/.test(s['border' + c + 'Style']) && parseFloat(s['border' + c + 'Width']) > 0); })
@@ -61,28 +64,27 @@ LIGNES_SYNOPSIS = '''(() => { const p = document.querySelector('#modal-body .syn
   const b = p.getBoundingClientRect(), s = getComputedStyle(p);
   return { bord: b.left + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth), lignes: lignes.sort((a, b) => a.haut - b.haut) }; })()'''
 
-# Le haut de page (2026-12-25) : enseigne, cadenas, bandeau, bannières et
-# étiquette du bandeau affiché (collection ou stats)
+# Le haut de page (2026-12-25) : enseigne, cadenas, bandeau, bannières, nombre
+# et nom de la page dans le bandeau affiché (les stats n'ont que leur nom)
 HAUT = '''(() => { const p = document.querySelector('.stats-page.active') || document.getElementById('collection-page');
   const r = e => { const b = e.getBoundingClientRect(); return { haut: b.top, bas: b.bottom, gauche: b.left, droite: b.right }; };
   return { cadre: r(p.querySelector('.stats-hero')), enseigne: r(document.querySelector('.wordmark')), cadenas: r(document.getElementById('nav-admin')),
-    nombre: r(p.querySelector('.stats-raye')), etiquette: r(p.querySelector('.stats-hero-sous')), autocollant: r(p.querySelector('.stats-autocollant')),
+    nombre: r(p.querySelector('.stats-raye') || p.querySelector('.stats-hero-sous')), etiquette: r(p.querySelector('.stats-hero-sous')), autocollant: r(p.querySelector('.stats-autocollant')),
     bannieres: [...p.querySelectorAll('.ruban-haut')].map(r), textes: [...p.querySelectorAll('.ruban-haut')].map(e => e.textContent),
     fenetre: document.documentElement.clientWidth, defile: document.documentElement.scrollWidth > innerWidth }; })()'''
 
 
-class SiteSignal(Banc):
+class Habillage(Banc):
     def bandeau(self):
         return self.js('''(() => { const b = document.getElementById('bandeau-page'), t = id => document.getElementById(id).textContent;
-          return { cache: b.hidden || getComputedStyle(b).display === 'none', gros: t('bandeau-gros'), glitch: document.getElementById('bandeau-gros').dataset.t,
+          return { cache: b.hidden || getComputedStyle(b).display === 'none', gros: t('bandeau-gros'),
             coords: t('bandeau-coords'), sous: t('bandeau-sous'), n: t('bandeau-auto-n'), l: t('bandeau-auto-l'),
-            couleur: b.style.getPropertyValue('--bandeau-couleur') }; })()''')
+            page: document.documentElement.dataset.page }; })()''')
 
     def test_couleurs_et_rubans_sur_la_collection(self):
         self.ouvrir()
-        self.assertEqual(self.js('getComputedStyle(document.documentElement).getPropertyValue("--warm").trim()'), '#c8ff3a')
-        self.assertEqual(self.js('getComputedStyle(document.querySelector(".tab.active")).backgroundColor'), ACIDE)
-        self.assertEqual(self.js('getComputedStyle(document.querySelector(".wordmark")).color'), ACIDE)
+        # Nom du site en blanc, dans son contour
+        self.assertEqual(self.js('[getComputedStyle(document.querySelector(".wordmark")).color, getComputedStyle(document.querySelector(".wordmark")).borderTopStyle]'), ['rgb(255, 255, 255)', 'solid'])
         vus = self.js('state.films.filter(f => f.user?.statut === "vu").length')
         self.assertIn('%s films vus' % self.js('(%d).toLocaleString("fr-FR")' % vus), self.js('document.getElementById("ruban-chiffres").textContent'))
         dernier = self.js('''(() => { const v = state.films.filter(f => f.user?.statut === "vu" && /^\\d{4}/.test(f.user.date_vue || ""))
@@ -112,22 +114,25 @@ class SiteSignal(Banc):
                 self.assertTrue(b['gauche'] <= 0 and b['droite'] >= h['fenetre'], (v, 'sort du cadre', h))
             self.assertFalse(h['defile'], v)
             for t in h['textes']:
-                self.assertNotRegex(t, 'derniers vus|tes chiffres')
-            # Étiquette centrée en hauteur à côté du nombre ; dessous sur téléphone
+                self.assertNotRegex(t, 'derniers vus|chiffres')
+            # Nom de la page centré en hauteur à côté du nombre ; dessous sur
+            # téléphone ; seul sur les stats
             n, s = h['nombre'], h['etiquette']
-            if self.largeur > 760:
+            if v == 'stats':
+                pass
+            elif self.largeur > 760:
                 self.assertGreater(s['gauche'], n['droite'], v)
                 self.assertLess(abs((s['haut'] + s['bas']) / 2 - (n['haut'] + n['bas']) / 2), 1.5, (v, n, s))
                 self.assertLess(s['droite'], h['autocollant']['gauche'], (v, 'touche l\'autocollant'))
             else:
                 self.assertGreater(s['haut'], n['bas'], v)
             self.assertLess(s['bas'], min(verte['bas'], rose['bas']), v)
-            places.append([round(e['haut']), round(e['gauche']), round(k['droite']), round(c['bas'])])
+            places.append([round(e['haut']), round(e['gauche']), round(k['droite']), round(c['bas']), round(verte['haut'])])
         self.assertEqual(places, [places[0]] * 4, 'le haut de page bouge d\'une page à l\'autre')
 
     def test_haut_de_page_sur_tablette(self):
-        # Peu de place : l'étiquette passe sous le nombre, sur une seule ligne,
-        # et le nombre ne remonte pas sous l'enseigne
+        # Peu de place : le nom de la page rapetisse, sur une seule ligne sans
+        # toucher l'autocollant, et le nombre ne remonte pas sous l'enseigne
         self.ouvrir()
         for largeur in (780, 1024):
             self.page.set_viewport_size({'width': largeur, 'height': 900})
@@ -135,7 +140,9 @@ class SiteSignal(Banc):
                 self.page.click('.tab[data-view="%s"]' % v)
                 self.page.wait_for_timeout(300)
                 h = self.js(HAUT)
-                self.assertLess(h['etiquette']['bas'] - h['etiquette']['haut'], 40, (largeur, v, h))
+                self.assertLess(self.js('document.getElementById("bandeau-sous").getClientRects().length'), 2, (largeur, v))
+                s, a = h['etiquette'], h['autocollant']
+                self.assertTrue(s['droite'] < a['gauche'] or a['bas'] < s['haut'], (largeur, v, h))
                 self.assertLess(h['enseigne']['bas'], h['nombre']['haut'] + 1, (largeur, v, h))
                 self.assertLess(h['nombre']['droite'], h['autocollant']['gauche'], (largeur, v, h))
                 self.assertFalse(h['defile'], (largeur, v))
@@ -155,45 +162,72 @@ class SiteSignal(Banc):
         h = self.js(HAUT)
         self.assertTrue(h['cadre']['haut'] < h['enseigne']['haut'] < h['enseigne']['bas'] < h['nombre']['haut'] + 1, h)
 
-    def test_neige_quand_on_change_de_page(self):
-        # Comme une télé qui zappe : une fois par page, pas à chaque recherche
+    def test_nom_de_la_page_en_grand(self):
+        # Le nom de la page seul, sans petite phrase (demandé le 2026-12-31)
         self.ouvrir()
-        self.js('window.__neige = document.querySelector("#bandeau-page .bandeau-neige"), 0')
-        meme = 'window.__neige === document.querySelector("#bandeau-page .bandeau-neige")'
-        self.chercher()
-        self.page.fill('#search', 'a')
-        self.page.wait_for_timeout(400)
-        self.assertTrue(self.js(meme))
+        for vue, nom in (('a_voir', 'à voir'), ('vu', 'vus'), ('discover', 'découvrir'), ('reco', 'reco')):
+            self.page.click('.tab[data-view="%s"]' % vue)
+            self.assertTrue(self.attendre(lambda: self.bandeau()['sous'] == nom, 5), (vue, self.bandeau()))
+            taille = self.js('parseFloat(getComputedStyle(document.getElementById("bandeau-sous")).fontSize)')
+            self.assertGreaterEqual(taille, 45 if self.largeur <= 760 else 80, vue)
+
+    def test_couleurs_de_la_page_affichee(self):
+        # Chaque page a ses quatre couleurs (--g1 à --g4), posées par fond.js
+        self.ouvrir()
+        vues = set()
+        for v in ('a_voir', 'vu', 'discover', 'reco', 'stats'):
+            self.page.click('.tab[data-page="stats"]' if v == 'stats' else '.tab[data-view="%s"]' % v)
+            self.assertTrue(self.attendre(lambda: self.js('document.documentElement.dataset.page') == v, 5), v)
+            vues.add(self.js('["--g1", "--g2", "--g3", "--g4"].map(c => getComputedStyle(document.documentElement).getPropertyValue(c).trim()).join()'))
+            bandeau = '#stats-page .stats-hero' if v == 'stats' else '#bandeau-page'
+            self.assertEqual(self.js('document.querySelectorAll("%s > .fond-hero").length' % bandeau), 1, v)
+            self.assertEqual(self.js('document.querySelectorAll(".fond-hero").length'), 1, v)
+        self.assertEqual(len(vues), 5, vues)
+
+    def test_sans_carte_graphique_un_degrade_fixe(self):
+        # Pas de WebGL : le bandeau prend un dégradé fixe, et le site marche
+        self.ctx.add_init_script("const vrai = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : vrai.call(this, t, ...a); };")
+        self.ouvrir()
+        self.assertTrue(self.js('document.documentElement.classList.contains("sans-dessin")'))
+        self.assertIn('linear-gradient', self.js('getComputedStyle(document.querySelector(".fond-hero")).backgroundImage'))
         self.page.click('.tab[data-view="vu"]')
-        self.attendre(lambda: not self.js(meme))
-        self.assertFalse(self.js(meme))
-        # « tout » a son motif à lui : il zappe aussi, dans Découvrir
-        self.decouvrir()
-        self.page.wait_for_timeout(300)
-        self.js('window.__neige = document.querySelector("#bandeau-page .bandeau-neige"), 0')
-        self.page.click('.pastille[data-cat="trending"]')
-        self.page.wait_for_timeout(400)
-        self.assertTrue(self.js(meme))
-        self.page.click('.pastille[data-cat="tout"]')
-        self.assertTrue(self.attendre(lambda: not self.js(meme), 3))
-        self.page.wait_for_timeout(900)
-        self.assertEqual(self.js('getComputedStyle(document.querySelector("#bandeau-page .bandeau-neige")).opacity'), '0')
+        self.assertTrue(self.attendre(lambda: self.js('document.documentElement.dataset.page') == 'vu', 5))
+        self.assertGreater(self.page.locator('#grid .card').count(), 0)
+
+    def test_mouvements_reduits(self):
+        # Réglage du système : plus rien ne tourne, les couleurs suivent quand même la page
+        self.page.emulate_media(reduced_motion='reduce')
+        self.ouvrir()
+        for v in ('vu', 'discover'):
+            self.page.click('.tab[data-view="%s"]' % v)
+            self.assertTrue(self.attendre(lambda: self.js('document.documentElement.dataset.page') == v, 5), v)
+        sans_fin = "document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity && a.effect.getTiming().duration > 1).map(a => a.animationName)"
+        self.assertEqual(self.js(sans_fin), [])
+
+    def test_textes_neutres(self):
+        self.ouvrir()
+        for v in ('a_voir', 'vu', 'discover', 'tout', 'reco', 'stats'):
+            if v == 'tout':
+                self.tout()
+            else:
+                self.page.click('.tab[data-page="stats"]' if v == 'stats' else '.tab[data-view="%s"]' % v)
+            self.page.wait_for_timeout(600)
+            t = self.js(TEXTES)
+            self.assertEqual([t[max(0, m.start() - 40):m.end() + 30] for m in TU.finditer(t)], [], v)
 
     def test_bandeau_de_chaque_page(self):
         self.ouvrir()
         b = self.bandeau()
         avoir = self.js('state.films.filter(f => f.user?.statut === "a_voir").length')
         self.assertFalse(b['cache'])
-        self.assertEqual((b['gros'], b['glitch']), (str(avoir), str(avoir)))
+        self.assertEqual(b['gros'], str(avoir))
         self.assertTrue(b['coords'].endswith('ch. 02'), b)
-        self.assertEqual(b['couleur'], 'var(--cyan)')
         self.assertEqual(b['l'], 'à lyon')
 
         self.page.click('.tab[data-view="vu"]')
         self.attendre(lambda: self.bandeau()['coords'].endswith('ch. 03'))
         b = self.bandeau()
         self.assertEqual(b['gros'], self.js('state.films.filter(f => f.user?.statut === "vu").length.toLocaleString("fr-FR")'))
-        self.assertEqual(b['couleur'], 'var(--hot)')
 
         self.decouvrir()
         self.page.click('.pastille[data-cat="trending"]')
@@ -206,7 +240,7 @@ class SiteSignal(Banc):
 
         self.tout()
         b = self.bandeau()
-        self.assertEqual((b['gros'], b['couleur']), ('tout', 'var(--orange)'))
+        self.assertEqual((b['gros'], b['sous'], b['page']), ('tout', 'découvrir', 'discover'))
         self.assertTrue(b['coords'].endswith('ch. 04'), b)
         self.page.fill('#discover-search', 'dune')
         self.attendre(lambda: self.js('document.querySelectorAll("#grid .card").length') > 0)
@@ -244,17 +278,14 @@ class SiteSignal(Banc):
         self.assertEqual(self.js('document.getElementById("grid").style.counterReset'), '')
 
     def test_etiquette_lyon_centree(self):
-        # « À LYON » : l'accent touchait le haut du cadre, le mot paraissait
-        # décentré. Le « à » est plus petit : avec son accent, il monte juste
-        # à la hauteur de « LYON », et le mot est au milieu du cadre
+        # L'accent du « à » a touché le haut du cadre : de l'air en haut comme en bas
         self.ouvrir()
         lyon = self.page.evaluate(ETIQUETTE)
-        self.assertEqual(len(lyon['hauts']), 2, lyon)
-        self.assertLessEqual(abs(lyon['hauts'][0] - lyon['hauts'][1]), 0.5, lyon)
-        self.assertGreaterEqual(lyon['dessus'], 1, lyon)
-        self.assertLessEqual(abs(lyon['dessus'] - lyon['dessous']), 1, lyon)
-        # Une ligne de texte, pas une étiquette étirée sur l'affiche
-        self.assertLess(lyon['hauteur'], 20, lyon)
+        self.assertGreaterEqual(lyon['dessus'], 4, lyon)
+        self.assertLessEqual(abs(lyon['dessus'] - lyon['dessous']), 2, lyon)
+        # Une pastille d'une ligne, pas une étiquette étirée sur l'affiche
+        self.assertLessEqual(lyon['hauteur'], 28, lyon)
+        self.assertLess(lyon['large'], 80, lyon)
 
     def test_fiche_en_duel(self):
         self.ouvrir()
@@ -264,7 +295,6 @@ class SiteSignal(Banc):
         self.attendre(lambda: self.js('document.getElementById("modal-backdrop").classList.contains("open")'))
         cellules = self.js('[...document.querySelector("#modal-body .ratings-row").children].map(e => e.className)')
         self.assertEqual(cellules, ['rating-cell', 'note-vs', 'rating-cell tmdb'])
-        self.assertEqual(self.js('document.getElementById("modal-title").dataset.t'), self.js('document.getElementById("modal-title").textContent'))
         # Sans note TMDB : pas de « vs » tout seul
         self.js('openModal(state.films.find(f => f.user?.statut === "a_voir"))')
         self.page.wait_for_timeout(300)
@@ -299,12 +329,12 @@ class SiteSignal(Banc):
             self.assertIn(self.js('getComputedStyle(document.querySelector(".tab[data-view=reco]"), "::after").content'), ('none', 'normal'))
 
     def test_mode_d_emploi_de_tout_en_police_simple(self):
-        # « tape au moins deux lettres… » était en Bungee évidé, difficile à lire
+        # « taper au moins deux lettres… » était en Bungee évidé, difficile à lire
         self.ouvrir()
         self.tout()
         self.attendre(lambda: self.js('!!document.querySelector("#grid .mode-emploi")'))
         police = self.js('getComputedStyle(document.querySelector("#grid .mode-emploi")).fontFamily')
-        self.assertTrue(police.startswith('"JetBrains Mono"'), police)
+        self.assertRegex(police, '^"?Geist')
         self.assertEqual(self.js('getComputedStyle(document.querySelector("#grid .mode-emploi")).webkitTextStrokeWidth'), '0px')
 
     def test_petits_tickets_et_premiere_lettre_sur_une_ligne(self):
@@ -324,7 +354,7 @@ class SiteSignal(Banc):
         self.assertLess(abs(ecarts[0] - ecarts[1]), 1, ecarts)
 
 
-class SiteSignalTelephone(SiteSignal):
+class HabillageTelephone(Habillage):
     largeur = 375
 
     def test_cadenas_a_cote_du_nom_comme_sur_ordinateur(self):
@@ -341,21 +371,19 @@ class SiteSignalTelephone(SiteSignal):
                 defile: document.documentElement.scrollWidth > innerWidth }; })()''')
             self.assertLess(m['cadenas'][0], m['nom'][1], m)    # même ligne
             self.assertGreater(m['cadenas'][2], m['nom'][2], m)  # à droite du nom
-            self.assertLessEqual(m['cadenas'][3], m['largeur'] - 19.5, m)
+            self.assertLessEqual(m['cadenas'][3], m['largeur'] - 15.5, m)
             self.assertFalse(m['defile'], m)
 
     def test_rien_qui_redessine_en_continu_sur_la_collection(self):
         # Comme sur la page stats : seules restent des animations que le
-        # téléphone déplace sans redessiner, et le glitch du grand nombre
+        # téléphone déplace sans redessiner
         self.ouvrir()
         self.page.wait_for_timeout(500)
         lourdes = self.js('''document.getAnimations().filter(a => a.playState === 'running' && a.effect.getTiming().iterations === Infinity).map(a => {
             const props = new Set(); for (const k of a.effect.getKeyframes()) for (const p of Object.keys(k))
               if (!['offset', 'easing', 'composite', 'computedOffset', 'transform', 'opacity'].includes(p)) props.add(p);
             return props.size ? a.animationName : null; }).filter(Boolean)''')
-        self.assertEqual(lourdes, ['stats-glitch'], lourdes)
-        self.assertEqual(self.js('getComputedStyle(document.body, "::before").display'), 'none', 'grain')
-        self.assertEqual(self.js('getComputedStyle(document.querySelector("#bandeau-page .stats-liquide")).animationName'), 'none')
+        self.assertEqual(lourdes, [])
 
 
 if __name__ == '__main__':

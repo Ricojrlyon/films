@@ -79,7 +79,7 @@ class Chiffres(Banc):
         self.stats()
         c, cy = self.cartes('#stats-numbers'), self.cette_annee
         minutes = sum(f.get('runtime') or 0 for f in VUS)
-        self.assertEqual(entier(self.js('document.getElementById("stats-hero-nombre").textContent')), len(VUS))
+        self.assertEqual(entier(self.js('document.getElementById("stats-auto-n").textContent')), len(VUS))
         self.assertEqual(c['films vus'], [str(len(VUS)), '%d à voir' % (len(FILMS) - len(VUS)), str(len(cy))])
         self.assertEqual([entier(c['temps cumulé'][0]), c['temps cumulé'][1], entier(c['temps cumulé'][2])],
                          [heures(VUS), 'soit %s jours' % arrondi(minutes / 1440, 1), heures(cy)])
@@ -178,6 +178,7 @@ class Chiffres(Banc):
         self.ouvrir()
         self.page.click('.tab[data-view="vu"]')
         self.attendre(lambda: self.js('state.view === "vu" && state.filtered.length') == len(VUS))
+        self.chercher()
         self.page.click('#filter-toggle')
         vu_le = lambda f: ('0000' if not date(f) else date(f)[7:] + '-00' if date(f).startswith('before-')
                            else date(f) + '-06' if len(date(f)) == 4 else date(f))

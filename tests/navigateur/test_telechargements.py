@@ -116,11 +116,11 @@ class Fiche(banc.Banc):
         self.page.fill('#discover-search', 'marie')
         grille = lambda: self.js('document.getElementById("grid").innerText')
         self.assertTrue(self.attendre(lambda: 'tmdb' in grille()), grille())
-        self.assertIn('vérifie ta connexion', grille())
+        self.assertIn('vérifier la connexion', grille())
         self.assertNotIn('Failed to fetch', grille())
         self.js('openTmdbItem({ id: 9999, media_type: "movie" })')
         fiche = lambda: self.js('document.getElementById("modal-body").innerText')
-        self.assertTrue(self.attendre(lambda: 'vérifie ta connexion' in fiche()), fiche())
+        self.assertTrue(self.attendre(lambda: 'vérifier la connexion' in fiche()), fiche())
         self.assertNotIn('Failed to fetch', fiche())
 
     def test_M63_films_absents_message_visible_sans_defiler(self):
@@ -131,7 +131,7 @@ class Fiche(banc.Banc):
           return [m.textContent, m.getBoundingClientRect().bottom - document.getElementById("status-tabs").getBoundingClientRect().top]; })()'''
         self.page.wait_for_timeout(600)
         texte, depasse = self.js(mesure)
-        self.assertIn('recharge la page', texte)
+        self.assertIn('recharger la page', texte)
         self.assertLess(depasse, 0, 'phrase cachée sous le menu')
 
     def test_M63_message_flottant_sur_telephone(self):

@@ -131,6 +131,7 @@ class Banc(unittest.TestCase):
         for env, motif, type_ in (('FILMS_APP_JS', '**/app.js*', 'application/javascript'),
                                   ('FILMS_STYLE_CSS', '**/style.css*', 'text/css'),
                                   ('FILMS_ANNEE_JS', '**/annee.js*', 'application/javascript'),
+                                  ('FILMS_FOND_JS', '**/fond.js*', 'application/javascript'),
                                   ('FILMS_ANNEE_CSS', '**/annee.css*', 'text/css'),
                                   ('FILMS_INDEX_HTML', '**/index.html', 'text/html')):
             if os.environ.get(env):
@@ -172,8 +173,8 @@ class Banc(unittest.TestCase):
         self.attendre(lambda: self.js('state.view === "discover"'))
 
     def chercher(self):
-        """Sur téléphone, la recherche et les filtres n'apparaissent qu'avec la loupe."""
-        if self.largeur <= 760 and not self.js('rechercheOuverte()'):
+        """La recherche et les filtres n'apparaissent qu'avec la loupe."""
+        if not self.js('rechercheOuverte()'):
             self.page.click('#chercher')
 
     def tout(self):
@@ -205,7 +206,7 @@ class Banc(unittest.TestCase):
             # FILMS_APP_JS, FILMS_STYLE_CSS, FILMS_INDEX_HTML : la copie demandée (cette
             # route passe devant celles de setUp, qui ne s'appliqueraient pas)
             autre = {'app.js': 'FILMS_APP_JS', 'style.css': 'FILMS_STYLE_CSS', 'index.html': 'FILMS_INDEX_HTML',
-                     'annee.js': 'FILMS_ANNEE_JS', 'annee.css': 'FILMS_ANNEE_CSS'}.get(f.name)
+                     'annee.js': 'FILMS_ANNEE_JS', 'fond.js': 'FILMS_FOND_JS', 'annee.css': 'FILMS_ANNEE_CSS'}.get(f.name)
             if autre and os.environ.get(autre):
                 f = Path(os.environ[autre])
             route.fulfill(status=200, body=f.read_bytes(), headers={'content-type': types.get(f.suffix, 'application/octet-stream')})
