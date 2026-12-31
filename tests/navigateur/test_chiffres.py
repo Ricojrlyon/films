@@ -53,8 +53,7 @@ class Chiffres(Banc):
 
     def stats(self):
         self.ouvrir()
-        self.page.click('.tab[data-page="stats"]')
-        self.attendre(lambda: self.js('!!document.querySelector("#gender-balance .gender-repartition")'))
+        self.ouvrir_stats()
         self.annee = str(self.js('new Date().getFullYear()'))
         self.cette_annee = [f for f in VUS if date(f).startswith(self.annee)]
 

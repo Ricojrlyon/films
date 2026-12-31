@@ -165,6 +165,12 @@ class Banc(unittest.TestCase):
             self.page.wait_for_timeout(100)
         return False
 
+    # La page Stats, tous ses blocs affichés : ils arrivent un par un, et un bloc
+    # encore caché ne peut pas prendre la sélection au clavier
+    def ouvrir_stats(self):
+        self.page.click('.tab[data-page="stats"]')
+        self.assertTrue(self.attendre(lambda: self.js('!!document.querySelector("#stats-page.active") && !document.querySelector("#stats-page > .attente")'), 30), 'des blocs de stats ne sont jamais arrivés')
+
     def titres(self):
         return self.js('[...document.querySelectorAll("#grid .card .card-title")].map(e => e.textContent)')
 

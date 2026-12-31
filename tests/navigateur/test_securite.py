@@ -23,8 +23,7 @@ class Securite(Banc):
         self.page.wait_for_timeout(500)
         self.assertEqual(crees(), [], 'formulaire d\'édition : éléments créés par un id piégé')
         self.js('closeModal()')
-        self.page.click('.tab[data-page="stats"]')
-        self.page.wait_for_timeout(1200)
+        self.ouvrir_stats()
         self.assertEqual(crees(), [], 'stats : éléments créés par une date piégée')
 
 

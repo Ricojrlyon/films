@@ -191,7 +191,8 @@ class Habillage(Banc):
         self.assertTrue(self.js('document.documentElement.classList.contains("sans-dessin")'))
         self.assertIn('linear-gradient', self.js('getComputedStyle(document.querySelector(".fond-hero")).backgroundImage'))
         # Ni flou à recalculer à chaque image : une fiche ouverte tombait à 14 images par seconde
-        self.assertEqual(self.js('[...document.querySelectorAll("*")].filter(e => getComputedStyle(e).backdropFilter !== "none").length'), 0)
+        # (le cadenas change en fondu : son flou part en 0,15 s)
+        self.assertTrue(self.attendre(lambda: self.js('[...document.querySelectorAll("*")].every(e => getComputedStyle(e).backdropFilter === "none")'), 5))
         self.page.click('.tab[data-view="vu"]')
         self.assertTrue(self.attendre(lambda: self.js('document.documentElement.dataset.page') == 'vu', 5))
         self.assertGreater(self.page.locator('#grid .card').count(), 0)

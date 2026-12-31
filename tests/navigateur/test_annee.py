@@ -38,8 +38,9 @@ class TonAnnee(Banc):
         films = self.js('annee.d.films')
         self.assertEqual(films, self.js('state.films.filter(f => f.user?.statut === "vu" && (f.user.date_vue || "").startsWith(yearReviewYear)).length'))
         self.page.click('#annee-suiv')
-        # Le nombre est en affiches, et aussi en chiffres, lisible
-        self.attendre(lambda: self.affiche('.films-ligne > b') == str(films))
+        # Le nombre est en affiches, et aussi en chiffres, lisible (le compteur
+        # ralentit avec les images : long sur une machine sans carte graphique)
+        self.attendre(lambda: self.affiche('.films-ligne > b') == str(films), 45)
         self.assertEqual(self.affiche('.films-ligne > b'), str(films))
         self.assertIn('films vus', self.affiche('.films-ligne'))
         self.assertIn('%d films vus' % films, self.js('document.getElementById("annee-annonce").textContent'))
